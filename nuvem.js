@@ -23,7 +23,7 @@
 
   const $ = s => document.querySelector(s), ERR = { invalid_credentials: 'E-mail ou senha errados.', email_not_confirmed: 'Confirme seu e-mail pelo link que enviamos e tente de novo.', user_already_exists: 'Este e-mail já tem acesso. Toque em Entrar.', weak_password: 'Senha fraca. Use pelo menos 8 caracteres, com letras e números.', over_email_send_rate_limit: 'Muitos e-mails em pouco tempo. Espere uns minutos.', signup_disabled: 'A criação de contas está desligada no Supabase.', same_password: 'A nova senha precisa ser diferente da atual.' };
   const txt = e => ERR[e.code] || (/fetch|network/i.test(e.message || '') ? 'Sem internet. Tente de novo.' : 'Não deu certo. Tente de novo.');
-  const casca = (t, c) => { document.body.classList.add('fora'); $('#app').innerHTML = `<div class="entrada"><section class="hero"><svg class="i" style="width:36px;height:36px;margin-bottom:14px" viewBox="0 0 24 24"><path d="M3 7h15a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a2 2 0 0 1 2-2h11M16 13.5h.01"/></svg><h1 style="font-size:30px">${t}</h1></section><section class="card">${c}</section></div>`; };
+  const casca = (t, c) => { document.body.classList.add('fora'); $('#app').innerHTML = `<div class="entrada"><section class="hero"><img src="icones/favicon.svg" alt="" width="64" height="64" style="display:block;margin-bottom:16px;border-radius:16px;box-shadow:0 0 0 1px #ffffff40"><h1 style="font-size:30px">${t}</h1></section><section class="card">${c}</section></div>`; };
   const campo = (id, r, tipo, ac, x = '') => `<label>${r}<input id="${id}" type="${tipo}" autocomplete="${ac}" required ${x}></label>`;
   // devolve só depois que a pessoa entrou e foi liberada
   function entrar() { return new Promise(ok => {
