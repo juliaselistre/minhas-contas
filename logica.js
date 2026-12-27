@@ -25,6 +25,8 @@
   const FIXAS = ['Moradia', 'Assinaturas e apps', 'Educação', 'Celular e internet', 'Seguros e taxas', 'Salário', 'Contas próprias', 'Cartões sem detalhe'];
   // [padrão, categoria, nome curto]
   const REGRAS = [
+    [/^IOF/i, 'Seguros e taxas', 'IOF'], [/CINEMARK/i, 'Lazer', 'Cinemark'], [/OPENAI|CHATGPT/i, 'Assinaturas e apps', 'ChatGPT'], [/UBER/i, 'Transporte', 'Uber'],
+    [/99FOOD|Z[ÉE] DELIVERY|CACAU SHOW|SORVET|DOCERIA|EMPADA|CAMPEIRO|BEER|\bJAH\b/i, 'Restaurantes e delivery'], [/^Loja \d{4}$|LEROY/i, 'Compras e casa'],
     [/AMAZON PRIME ALUGUEL/i, 'Lazer', 'Prime Video aluguel'], [/GRPQA|QUINTO ?ANDAR/i, 'Moradia', 'QuintoAndar'], [/GARANTE/i, 'Moradia', 'Garante'], [/CONDOMIN|ALUGUEL|CEEE|EQUATORIAL|DMAE/i, 'Moradia'],
     [/PEFISA/i, 'Cartões sem detalhe', 'Pefisa'],
     [/IFD\*IFOOD CLUB/i, 'Assinaturas e apps', 'Clube iFood'], [/^IFD\*|IFOOD/i, 'Restaurantes e delivery'],
@@ -40,11 +42,11 @@
     [/ESPETARIA|COCINA|RESTAUR|BURRITO|TEMAKI|CAFE|JERONIMO|BRICK|BEB$|PLANETADASBEB|LANCHE|PIZZA|SUSHI|DELIVERY|GEADA FRIA|BURGER/i, 'Restaurantes e delivery'],
     [/HASHTAG TREI|KIWIFY|HOTMART|UDEMY|ALURA/i, 'Educação'],
     [/CLARO|VIVO|TIM S|OI FIBRA/i, 'Celular e internet'],
-    [/^IOF|SEGURO|ANUIDADE|TARIFA|JUROS|MULTA/i, 'Seguros e taxas'],
+    [/^IOF|ENCARGO|SEGURO|ANUIDADE|TARIFA|JUROS|MULTA/i, 'Seguros e taxas'],
     [/AMAZON|SHOPEE|MADEIRA|BRASTEMP|MERCADOLIVRE|TEMU|AMERICANAS|CENTER SHOP|MAGALU|ALIEXPRESS|SUPERLEGAL|MOBIS/i, 'Compras e casa'],
   ];
   // nome de loja legível: tira prefixo de maquininha, números soltos e caixa alta
-  const limpo = s => { let x = String(s).replace(/^(MP|IFD|HTM|DL|EFI|ZP|HNA|PAG|WL|IFOOD)\s?\*?\s?(?=\S{3})/, '').replace(/^\d{5,}\s?(?=[A-Za-z])/, '').replace(/^(\w+)\s?\*\s?\1\w*$/i, '$1').replace(/^\*|\s\d{5,}$/g, '').replace(/\s?\*\s?/g, ' ').trim() || String(s); if (/^STEAM/i.test(x)) x = 'Steam'; return /[a-z]/.test(x) ? x.replace(/([a-z])([A-Z])/g, '$1 $2') : titulo(x); };
+  const limpo = s => { let x = String(s).replace(/^(dl|mp|paygo|99food|z[ée] delivery)\s?\*\s?/i, '').replace(/^(MP|IFD|HTM|DL|EFI|ZP|HNA|PAG|WL|IFOOD)\s?\*?\s?(?=\S{3})/, '').replace(/^\d{5,}\s?(?=[A-Za-z])/, '').replace(/^(\w+)\s?\*\s?\1\w*$/i, '$1').replace(/^\*|\s\d{5,}$/g, '').replace(/\s?\*\s?/g, ' ').trim() || String(s); if (/^STEAM/i.test(x)) x = 'Steam'; return (x = /[a-z]/.test(x) ? (/\s/.test(x) ? x : x.replace(/([a-z])([A-Z])/g, '$1 $2')) : titulo(x))[0].toUpperCase() + x.slice(1); };
   const regra = s => REGRAS.find(r => r[0].test(s));
   const nomeCurto = s => { const r = regra(s); return (r && r[2]) || s; };
   const nomeBom = s => { const n = nomeCurto(s); return n === s ? limpo(s) : n; };
@@ -126,6 +128,35 @@
     return [out];
   }
 
+  // cartão Nubank em PDF: "02 OUT  •••• 8568  Loja - Parcela 5/6  R$ 33,33"
+  function lerNubankCartao(pgs) {
+    const todo = pgs.map(p => p.map(i => i.s).join(' ')).join(' '); if (!/TRANSA[ÇC][ÕO]ES/.test(todo) || !/RESUMO DA FATURA ATUAL/i.test(todo) || !/nubank|Nu Pagamentos/i.test(todo)) return null;
+    const M3 = MESES.map(m => m.toUpperCase()), dt = t => { const m = String(t || '').match(/(\d{2}) ([A-Z]{3}) (\d{4})/); return m && `${m[3]}-${pad(M3.indexOf(m[2]) + 1)}-${m[1]}`; };
+    const linhasT = pgs.flatMap(p => linhas(p).map(l => l.i.map(i => i.s).join(' '))), acha = re => { const l = linhasT.find(x => re.test(x)); return l && valor((l.match(/[−-]?\s?R\$\s?([\d.,]+)\s*$/) || [])[1] || ''); };
+    const venc = dt((todo.match(/vencimento:\s*(\d{2} [A-Z]{3} \d{4})/i) || [])[1]); if (!venc) return null; const fecha = dt((todo.match(/ENVIO (\d{2} [A-Z]{3} \d{4})/) || [])[1]) || venc;
+    const lim = linhasT.find(x => /^Limite total R\$/.test(x)), lv = lim ? lim.match(/R\$\s?[\d.,]+/g).map(valor) : [];
+    const out = { banco: 'Nubank', tipo: 'cartao', conta: '', venc, mes: venc.slice(0, 7), fecha, aberta: false, total: acha(/^Total a pagar R\$\s?[\d.,]+$/), prox: dt((todo.match(/Fechamento da pr[óo]xima fatura\s+(\d{2} [A-Z]{3} \d{4})/) || [])[1]), futuras: acha(/^Saldo em aberto total/), txs: [] };
+    const lt = todo.match(/Limite total do cart[ãa]o de cr[ée]dito:\s*(R\$\s?[\d.,]+)/); if (lt) out.limite = valor(lt[1]); if (lv.length) out.usado = lv[0];
+    const k = pgs.findIndex(p => p.some(i => /^TRANSA[ÇC][ÕO]ES$/.test(i.s.trim())));
+    pgs.slice(k).forEach(p => linhas(p).forEach(l => { const d = l.i[0].s.trim().match(/^(\d{2}) ([A-Z]{3})$/); if (!d || l.i[0].x > 160) return; const ult = l.i[l.i.length - 1].s; if (!/R\$/.test(ult)) return; const v = valor(ult.replace(/−/g, '-')); if (isNaN(v)) return;
+      const ds = l.i.slice(1, -1).map(i => i.s.trim()).filter(x => !/^•+\s*\d{4}$/.test(x)).join(' ').replace(/^•+\s*\d{4}\s*/, '').replace(/["“”]/g, '').trim(); if (/^Pagamento em /i.test(ds)) { out.pago = r2((out.pago || 0) + Math.abs(v)); return; }
+      const m = pad(M3.indexOf(d[2]) + 1), y = +fecha.slice(0, 4) - (m > fecha.slice(5, 7) ? 1 : 0), pc = parcela(ds); if (pc.n) pc.s = pc.s.replace(/[\s-]*Parcela$/i, ''); out.txs.push({ d: `${y}-${m}-${d[1]}`, ...pc, v: -v }); }));
+    return out.txs.length ? [out] : null;
+  }
+  // Pefisa / Pernambucanas: "17/05/2026 7063 PARC.6/10 ... 306,50-" (menos = débito, mais = crédito)
+  function lerPefisa(pgs) {
+    const todo = pgs.map(p => p.map(i => i.s).join(' ')).join(' '); if (!/PERNAMBUCANAS|PEFISA/i.test(todo) || !/DEMONSTRATIVO/.test(todo)) return null; const p = pgs.find(p => p.some(i => i.s.trim() === 'DEMONSTRATIVO')), L = linhas(p);
+    const cab = p.find(i => i.s.trim() === 'VENCIMENTO'), perto = (re, a) => { const c = p.filter(i => re.test(i.s) && i.y > a.y && i.y - a.y < 20).sort((x, y) => Math.abs(x.x + x.w / 2 - a.x - a.w / 2) - Math.abs(y.x + y.w / 2 - a.x - a.w / 2))[0]; return c && c.s; };
+    const venc = brData(perto(/\d{2}\/\d{2}\/\d{4}/, cab) || ''), tc = p.find(i => /^VALOR TOTAL/.test(i.s.trim())); if (!venc || !tc) return null;
+    const out = { banco: 'Pefisa', tipo: 'cartao', conta: (todo.match(/6505\S*?(\d{4})\b/) || todo.match(/\*{4}\.(\d{4})\b/) || [])[1] || '', venc, mes: venc.slice(0, 7), aberta: false, total: valor(perto(/R\$/, tc)), anterior: 0, pago: 0, txs: [] };
+    const lm = L.map(l => l.i.map(i => i.s).join(' ')).find(x => /^Limite Rotativo/.test(x)); if (lm) out.limite = valor((lm.match(/R\$\s?[\d.,]+/) || [''])[0]);
+    const sinal = x => { const m = x.trim().match(/^([\d.]+,\d{2})([+-])$/); return m && r2(valor(m[1]) * (m[2] === '-' ? -1 : 1)); };
+    linhas(p.filter(i => i.x > 298)).forEach(l => { const v = sinal(l.i[l.i.length - 1].s); if (v == null) return; const a = l.i[0].s.trim(); if (/^Total da Fatura Anterior/i.test(a)) { out.anterior = -v; return; }
+      const d = brData(a); if (!d) return; let ds = l.i.slice(1, -1).filter(i => i.x < 445).map(i => i.s.trim()).join(' '); if (!ds) { const viz = p.find(i => i.x > 330 && i.x < 345 && Math.abs(i.y - l.y) < 3); ds = viz ? viz.s.trim() : ''; } if (/^PAGAMENTO/i.test(ds)) { out.pago = r2(out.pago + v); return; }
+      const m = ds.match(/^(.*?)\s*PARC\.\s*(\d+)\/(\d+)$/i), t = { d, s: m ? m[1] : ds, v }; if (/^\d{4}$/.test(t.s)) t.s = 'Loja ' + t.s; if (m && !/ANUIDADE/i.test(ds)) { t.p = +m[2]; t.n = +m[3]; } out.txs.push(t); });
+    return out.txs.length ? [out] : null;
+  }
+
   const separa = (l, sep) => { const o = []; let c = '', q = false; for (let i = 0; i < l.length; i++) { const ch = l[i]; if (ch === '"') { if (q && l[i + 1] === '"') { c += '"'; i++; } else q = !q; } else if (ch === sep && !q) { o.push(c.trim()); c = ''; } else c += ch; } o.push(c.trim()); return o; };
   const isoData = s => { s = String(s).trim(); let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[0]; m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); return m ? `${m[3].length === 2 ? '20' + m[3] : m[3]}-${pad(m[2])}-${pad(m[1])}` : null; };
   function lerCSV(txt, nome) {
@@ -149,11 +180,13 @@
     const nomeD = (nome.match(/(\d{4})-(\d{2})-(\d{2})/) || [])[0];
     return [{ banco: nu ? 'Nubank' : '', tipo: cart ? 'cartao' : 'conta', conta: '', txs, mes: cart && nomeD ? nomeD.slice(0, 7) : null, venc: cart && nomeD ? nomeD : null, bruto: true }];
   }
-  function lerOFX(txt) {
+  function lerOFX(txt, nome, hoje) {
     if (!/<OFX>|OFXHEADER/i.test(txt)) return null; const tag = (b, t) => ((b.match(new RegExp('<' + t + '>([^<\\r\\n]*)', 'i')) || [])[1] || '').trim(); const dt = s => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
     const org = tag(txt, 'ORG') + ' ' + tag(txt, 'FID') + ' ' + tag(txt, 'BANKID'); const BK = [[/NU PAG|NUBANK|0?260/i, 'Nubank'], [/BRADESCO|0?237/i, 'Bradesco'], [/SANTANDER|0?033/i, 'Santander'], [/CAIXA|0?104/i, 'Caixa'], [/ITA|0?341/i, 'Itaú'], [/INTER|0?077/i, 'Inter'], [/BRASIL|0?001/i, 'Banco do Brasil']];
     const txs = txt.split(/<STMTTRN>/i).slice(1).map(b => ({ d: dt(tag(b, 'DTPOSTED')), v: r2(parseFloat(tag(b, 'TRNAMT').replace(',', '.'))), ...parcela((tag(b, 'MEMO') || tag(b, 'NAME')).slice(0, 80)) })).filter(t => t.v && /^\d{4}-\d{2}-\d{2}$/.test(t.d));
     if (!txs.length) return null; const cart = /<CREDITCARDMSGSRS|<CCSTMTRS/i.test(txt); const lb = txt.split(/<LEDGERBAL>/i)[1];
+    if (cart) { const nd = (String(nome || '').match(/(\d{4}-\d{2}-\d{2})/) || [])[1], fim = dt(tag(txt, 'DTEND')); const bk = (BK.find(b => b[0].test(org)) || [])[1] || ''; txs.forEach(t => { t.s = t.s.replace(/["“”]/g, ''); });
+      return [{ banco: bk, tipo: 'cartao', conta: '', aberta: !!hoje && fim > hoje, venc: nd || null, mes: nd ? nd.slice(0, 7) : null, total: lb ? Math.abs(valor(tag(lb, 'BALAMT'))) : null, txs: txs.filter(t => !(t.v > 0 && /^Pagamento/i.test(t.s))) }]; }
     return [{ banco: (BK.find(b => b[0].test(org)) || [])[1] || '', tipo: cart ? 'cartao' : 'conta', conta: '', txs, saldo: lb && !cart ? valor(tag(lb, 'BALAMT')) : null, saldoEm: lb && !cart ? dt(tag(lb, 'DTASOF')) : null, mes: null }];
   }
   function deIA(j, hoje) {
@@ -205,12 +238,12 @@
     rows.forEach(r => { if (r.st) return; const t = r.t; const m = !(t.n && t.p > 1) && cand.find(x => !usados.has(x.lid + x.id) && !(x.n && x.p > 1) && Math.abs(x.v - t.v) < .005 && dias(x.d, t.d) <= 3); if (m) { usados.add(m.lid + m.id); r.st = 'talvez'; r.par = m; } else r.st = 'novo'; });
     const some = atual && atual.aberta && !g.aberta ? lista(atual).filter(t => !t.m && !usados.has(id + t.id)) : [];
     const soma = r2(g.txs.reduce((a, t) => a + t.v, 0));
-    return { g, id, rows, some, soma, confere: g.tipo === 'cartao' && g.total != null ? Math.abs(-soma - g.total) < .011 : null };
+    return { g, id, rows, some, soma, confere: g.tipo === 'cartao' && g.total != null ? Math.abs(-soma + (g.anterior != null ? g.anterior - (g.pago || 0) : 0) - g.total) < .011 : null };
   }
   // aceitos: ids de linhas "talvez" que a pessoa quer importar mesmo assim
   function aplicar(pl, lotes, aceitos, agora) {
     const g = pl.g, velho = lotes[pl.id]; const l = velho ? JSON.parse(JSON.stringify(velho)) : { txs: {} };
-    for (const k of ['banco', 'tipo', 'conta', 'mes', 'venc', 'fecha', 'prox', 'total', 'limite', 'usado', 'futuras', 'saldo', 'saldoEm', 'aberta']) if (g[k] != null && !(k === 'saldo' && velho && velho.saldoEm > g.saldoEm) && !(k === 'saldoEm' && velho && velho.saldoEm > g.saldoEm)) l[k] = g[k];
+    for (const k of ['banco', 'tipo', 'conta', 'mes', 'venc', 'fecha', 'prox', 'total', 'limite', 'usado', 'futuras', 'saldo', 'saldoEm', 'aberta', 'anterior', 'pago']) if (g[k] != null && !(k === 'saldo' && velho && velho.saldoEm > g.saldoEm) && !(k === 'saldoEm' && velho && velho.saldoEm > g.saldoEm)) l[k] = g[k];
     if (g.tipo === 'cartao' && g.total == null) l.total = r2(-pl.rows.reduce((a, r) => a + r.t.v, 0)); if (g.tipo === 'cartao') l.aberta = !!g.aberta;
     l.em = agora; l.arq = g.arq || ''; pl.some.forEach(t => delete l.txs[t.id]); let novos = 0;
     pl.rows.forEach(r => {
@@ -264,18 +297,18 @@
   function prever(txs, lotes, hoje, cfg, n = 6) {
     const cur = hoje.slice(0, 7), rec = recorrentes(txs, hoje, cfg), ps = parcelas(txs); const doRec = new Set(rec.flatMap(r => r.ids));
     const hist = [2, 1, 0].map(k => mesAdd(cur, -k)).filter(m => txs.some(t => t.mes === m && !t.m)); const nh = hist.length || 1;
-    const vari = tp => r2(txs.filter(t => t.tipo === tp && t.k === 'gasto' && !t.n && !t.m && hist.includes(t.mes) && !doRec.has(t.lid + t.id)).reduce((a, t) => a - t.v, 0) / nh);
+    const vari = (tp, c) => r2(txs.filter(t => t.tipo === tp && (!c || t.conta === c) && t.k === 'gasto' && !t.n && !t.m && hist.includes(t.mes) && !doRec.has(t.lid + t.id)).reduce((a, t) => a - t.v, 0) / nh);
     const vc = vari('cartao'), va = vari('conta'); const cont = {}; Object.values(lotes).filter(l => l.tipo === 'conta' && l.saldo != null).forEach(l => { const k = contaId(l); if (!cont[k] || l.saldoEm > cont[k].saldoEm) cont[k] = l; });
     let saldo = r2(Object.values(cont).reduce((a, l) => a + l.saldo, 0)); const ini = saldo; const cartoes = [...new Set(Object.values(lotes).filter(l => l.tipo === 'cartao').map(contaId))];
     const pixAv = r2(txs.filter(t => t.cat === 'Pix recebidos' && t.k === 'receita' && !t.m && hist.includes(t.mes) && !doRec.has(t.lid + t.id)).reduce((a, t) => a + t.v, 0) / nh); const mais = cfg && cfg.pixAvulso ? pixAv : 0;
     const ms = []; for (let k = 1; k <= n; k++) { const mes = mesAdd(cur, k); const o = { mes, parc: 0, fixo: 0, vari: va, plan: 0, entra: mais, aberta: 0 };
       const cobertas = cartoes.filter(c => Object.values(lotes).some(l => contaId(l) === c && l.mes === mes && !lista(l).every(t => t.m)));
       txs.filter(t => t.mes === mes && t.k !== 'neutro').forEach(t => { if (t.k === 'receita') o.entra += t.v; else if (t.m) o.plan -= t.v; else if (t.n) o.parc -= t.v; else if (doRec.has(t.lid + t.id)) o.fixo -= t.v; else if (t.tipo === 'cartao') o.aberta -= t.v; });
-      if (cartoes.some(c => !cobertas.includes(c))) o.vari += vc;
+      cartoes.filter(c => !cobertas.includes(c)).forEach(c => { o.vari += vari('cartao', c); });
       parcelasNoMes(ps, mes).forEach(s => { if (!cobertas.includes(s.conta)) o.parc += s.v; });
       rec.forEach(r => { if (r.ms.includes(mes)) return; if (r.v > 0 && r.tipo === 'conta') o.entra += r.v; else o.fixo -= r.v; });
       for (const q of ['parc', 'fixo', 'vari', 'plan', 'entra', 'aberta']) o[q] = r2(o[q]); o.sai = r2(o.parc + o.fixo + o.vari + o.plan + o.aberta); saldo = r2(saldo + o.entra - o.sai); o.saldo = saldo; ms.push(o); }
     return { ms, rec, ini, vc, va, hist, pixAv };
   }
-  root.Fin = { MESES, CATS, NEUTRAS, r2, norm, slug, mesAdd, mesDif, mesNome, valor, hash, chave, nomeCurto, nomeBom, categoria, lerBradesco, lerNubankConta, lerCSV, lerOFX, lerLinhas, deIA, contaId, loteId, porMes, planejar, aplicar, montar, resumo, parcelas, parcelasNoMes, recorrentes, prever, lista };
+  root.Fin = { MESES, CATS, NEUTRAS, r2, norm, slug, mesAdd, mesDif, mesNome, valor, hash, chave, nomeCurto, nomeBom, categoria, lerBradesco, lerNubankCartao, lerPefisa, lerNubankConta, lerCSV, lerOFX, lerLinhas, deIA, contaId, loteId, porMes, planejar, aplicar, montar, resumo, parcelas, parcelasNoMes, recorrentes, prever, lista };
 })(typeof window !== 'undefined' ? window : globalThis);
