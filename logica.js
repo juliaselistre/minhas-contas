@@ -248,7 +248,7 @@
   }
   function planejar(g, lotes) {
     inferirParcelas(g, lotes); const id = loteId(g), atual = lotes[id]; const usados = new Set();
-    const cand = []; Object.entries(lotes).forEach(([lid, l]) => { if (contaId(l) === contaId(g)) lista(l).forEach(t => cand.push({ ...t, lid, mes: l.mes })); });
+    const cand = []; Object.entries(lotes).forEach(([lid, l]) => { if (contaId(l) === contaId(g)) lista(l).forEach(t => cand.push({ ...t, d: t.d0 || t.d, v: t.v0 ?? t.v, lid, mes: l.mes })); });
     const vezes = {}; const rows = g.txs.map(t => { const base = [contaId(g), t.d, t.v.toFixed(2), curta(t.s), t.p || ''].join('|'); vezes[base] = (vezes[base] || 0) + 1; return { t, id: 't' + hash(base + '#' + vezes[base]), st: null }; });
     rows.forEach(r => { const t = r.t; const m = cand.find(x => !usados.has(x.lid + x.id) && x.d === t.d && Math.abs(x.v - t.v) < .005 && mesmoTexto(x.s0 || x.s, t.s) && (x.p === t.p || (x.mes === g.mes && (!x.n || !t.n || x.i || t.i)))); if (m) { usados.add(m.lid + m.id); r.st = 'igual'; r.par = m; } });
     rows.forEach(r => { if (r.st) return; const t = r.t; const m = !(t.n && t.p > 1) && cand.find(x => !usados.has(x.lid + x.id) && !(x.n && x.p > 1) && Math.abs(x.v - t.v) < .005 && dias(x.d, t.d) <= 3); if (m) { usados.add(m.lid + m.id); r.st = 'talvez'; r.par = m; } else r.st = 'novo'; });
@@ -274,12 +274,12 @@
     const regras = (cfg && cfg.regras) || {}, nomes = (cfg && cfg.nomes) || {}; const ls = Object.values(lotes);
     const bancoConta = new Set(ls.filter(l => l.tipo === 'conta').map(l => norm(l.banco))); const faturas = ls.filter(l => l.tipo === 'cartao');
     const txs = []; Object.entries(lotes).forEach(([lid, l]) => lista(l).forEach(t => {
-      const cat = categoria(t, regras); let k = t.v < 0 || l.tipo === 'cartao' ? 'gasto' : 'receita';
-      if (NEUTRAS.includes(cat)) k = 'neutro';
+      const cat = categoria(t, regras); let k = t.v < 0 || l.tipo === 'cartao' ? 'gasto' : 'receita'; const mm = l.tipo === 'conta' && t.d0 ? t.d.slice(0, 7) : l.mes;
+      if (t.z || NEUTRAS.includes(cat)) k = 'neutro';
       else if (t.f && faturas.some(f => norm(f.banco) === norm(t.f) && f.total != null && Math.abs(f.total + t.v) < .011)) k = 'neutro';
       else if (t.o && bancoConta.has(norm(t.o))) k = 'neutro';
-      txs.push({ ...t, lid, mes: l.mes, banco: l.banco, tipo: l.tipo, conta: contaId(l), nome: t.e || nomes[chave(t)] || nomeBom(t.s), cat, k, ch: chave(t), aberta: !!l.aberta, au: !t.c && !regras[chave(t)],
-        mv: l.tipo === 'cartao' && cfg && cfg.modo === 'compra' ? (t.n ? mesAdd(l.mes, -1) : t.d.slice(0, 7)) : l.mes });
+      txs.push({ ...t, lid, mes: mm, banco: l.banco, tipo: l.tipo, conta: contaId(l), nome: t.e || nomes[chave(t)] || nomeBom(t.s), cat, k, ch: chave(t), aberta: !!l.aberta, au: !t.c && !regras[chave(t)],
+        mv: l.tipo === 'cartao' && cfg && cfg.modo === 'compra' ? (t.n ? mesAdd(l.mes, -1) : t.d.slice(0, 7)) : mm });
     }));
     txs.sort((a, b) => b.d.localeCompare(a.d) || a.v - b.v);
     return txs;
