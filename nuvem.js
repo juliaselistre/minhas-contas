@@ -49,6 +49,6 @@
     sb.auth.getSession().then(({ data }) => { if (recuperando && data.session) { modo = 'nova'; tela(); } else pronto(data.session); });
   }); }
   async function sair() { await sb.auth.signOut({ scope: 'local' }); location.reload(); }
-  window.Nuvem = { entrar, sair, email: async () => (await sb.auth.getSession()).data.session?.user.email || '', async novaSenha(password) { const { error } = await sb.auth.updateUser({ password }); if (error) throw { msg: txt(error) }; } };
+  window.Nuvem = { entrar, sair, recarregar: carregar, email: async () => (await sb.auth.getSession()).data.session?.user.email || '', async novaSenha(password) { const { error } = await sb.auth.updateUser({ password }); if (error) throw { msg: txt(error) }; } };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
