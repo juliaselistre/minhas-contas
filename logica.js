@@ -245,7 +245,7 @@
     const g = pl.g, velho = lotes[pl.id]; const l = velho ? JSON.parse(JSON.stringify(velho)) : { txs: {} };
     for (const k of ['banco', 'tipo', 'conta', 'mes', 'venc', 'fecha', 'prox', 'total', 'limite', 'usado', 'futuras', 'saldo', 'saldoEm', 'aberta', 'anterior', 'pago']) if (g[k] != null && !(k === 'saldo' && velho && velho.saldoEm > g.saldoEm) && !(k === 'saldoEm' && velho && velho.saldoEm > g.saldoEm)) l[k] = g[k];
     if (g.tipo === 'cartao' && g.total == null) l.total = r2(-pl.rows.reduce((a, r) => a + r.t.v, 0)); if (g.tipo === 'cartao') l.aberta = !!g.aberta;
-    l.em = agora; l.arq = g.arq || ''; pl.some.forEach(t => delete l.txs[t.id]); let novos = 0;
+    l.em = agora; l.arq = g.arq || ''; delete l.parcial; pl.some.forEach(t => delete l.txs[t.id]); let novos = 0;
     pl.rows.forEach(r => {
       if (r.st === 'igual' || (r.st === 'talvez' && !aceitos.has(r.id))) { const x = r.par.lid === pl.id && l.txs[r.par.id]; if (x && r.t.n && (!x.n || x.i)) { x.p = r.t.p; x.n = r.t.n; if (r.t.i) x.i = 1; else delete x.i; } if (x && x.m) delete x.m; return; }
       const t = {}; for (const k in r.t) if (r.t[k] != null && r.t[k] !== '') t[k] = r.t[k]; let id = r.id; while (l.txs[id]) id += 'x'; l.txs[id] = t; novos++;
