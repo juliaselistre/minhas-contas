@@ -35,7 +35,7 @@
     [/AMAZON PRIME CANAIS/i, 'Assinaturas e apps', 'Prime Video Canais'], [/MELIMAIS/i, 'Assinaturas e apps', 'Meli+'], [/NIMTECH/i, 'Assinaturas e apps', 'Nimtech'],
     [/NETFLIX|DISNEY|HBO|GLOBOPLAY|APPLE\.COM|OPENAI|CHATGPT|CANVA/i, 'Assinaturas e apps'], [/WELLHUB|GYMPASS/i, 'Assinaturas e apps', 'Wellhub'],
     [/PANVEL|FARMA|DROGA|CLINIC|LABORAT|HOSPITAL|ODONTO/i, 'Saúde e farmácia'],
-    [/BELSHOP|BELEZA NA WEB|BOTICARIO|RENNER|CEA MODAS|C&A|CALCADOS|RIACHUELO|ZARA|SEPHORA/i, 'Beleza e roupas'],
+    [/BELSHOP|BELEZA NA WEB|BOTICARIO|RENNER|CEA MODAS|C&A|CALCADOS|RIACHUELO|\bZARA\b|SEPHORA/i, 'Beleza e roupas'],
     [/CARREFOUR|GECEPEL|CESTTO|QUITANDINHA|BOURBON|ZAFFARI|SUPERMERC|ATACAD|PADARIA|ASUN/i, 'Mercado'],
     [/ESTAC|ESTACIONA|UBER|99APP|99POP|POSTO|SHELL|IPIRANGA P|PEDAGIO|SEM PARAR/i, 'Transporte'],
     [/CINEMARK|STEAM|PARQUE|INGRESSO|SYMPLA|PATRIMONIO DO 4/i, 'Lazer'],
@@ -198,6 +198,22 @@
     return txs.length ? [{ banco: String(g.banco || '').slice(0, 30), tipo: cart ? 'cartao' : 'conta', conta: (String(g.final || '').match(/\d{4}$/) || [''])[0], aberta: !!g.aberta, venc: isoData(g.venc || ''), mes: isoData(g.venc || '') ? isoData(g.venc).slice(0, 7) : null, total: g.total == null ? null : Math.abs(typeof g.total === 'number' ? g.total : valor(g.total)), txs }] : null;
   }
 
+  // ---------- subcategorias: [nome, padrão no texto do extrato] ----------
+  const SUBS = {
+    'Moradia': [['Manutenção', /INOVAFER|MANUTEN|CHAVEIRO|ELETRIC|ENCANAD/i], ['Contas da casa', /CEEE|EQUATORIAL|DMAE|CORSAN|\bLUZ\b|\bGAS\b/i], ['Condomínio', /GARANTE|COND\b|CONDOM/i], ['Aluguel', /GRPQA|QUINTO|ALUGUEL/i]],
+    'Mercado': [['Padaria', /PADARIA|CONFEIT/i], ['Mercadinho', /QUITANDINHA|MINIMERC/i], ['Supermercado', /CESTTO|GECEPEL|BOURBON|CARREFOUR|ZAFFARI|ASUN|SUPERMERC|ATACAD/i]],
+    'Restaurantes e delivery': [['Delivery', /IFD|IFOOD|99 ?FOOD|DELIVERY/i], ['Cafés e doces', /CAFE|CACAU|CHOCOLAT|SORVET|DOCERIA|CREMOLATTO|EMPADA/i], ['Rolês', /\bZIG\b|BEER|BRITABAR|BREWPUB|\bBAR\b|GUAVA|CAMPEIRO|BEBS?$/i], ['Restaurantes', /RESTAUR|BURRITO|TEMAKI|COCINA|ESPETARIA|JERONIMO|SUSHI|PIZZA|GALETO|OCEANICA|BRICK|BURGER/i]],
+    'Assinaturas e apps': [['Streaming e música', /SPOTIFY|YOUTUBE|NETFLIX|PRIME|DISNEY|HBO|GLOBOPLAY|AUDIBLE|SERIESGUIDE/i], ['Trabalho e IA', /OPENAI|CHATGPT|CLAUDE|ANTHROPIC|CAPCUT|CANVA/i], ['Nuvem', /GOOGLE ?\*?ONE|G1SK|GOOGLE GOOGLE|ICLOUD/i], ['Academia', /WELLHUB|GYMPASS/i], ['Finanças', /NIMTECH|MY FINANCES/i], ['Clubes', /MELIMAIS|IFOOD CLUB/i]],
+    'Saúde e farmácia': [['Remédios', /PANVEL|FARMA|DROGA|DIMED/i], ['Exames', /LABORAT|EXAME/i], ['Consultas', /CLINIC|PSICO|HOSPITAL|ODONTO/i], ['Academia', null]],
+    'Beleza e roupas': [['Roupas e calçados', /RENNER|CEA MODAS|C ?&?A MODAS|C&A|CALCAD|RIACHUELO|\bZARA\b|443 - RS/i], ['Cosméticos', /BELSHOP|BELEZA NA WEB|BOTICARIO|SEPHORA/i], ['Salão e cuidados', null]],
+    'Compras e casa': [['Casa e móveis', /^LOJA \d{4}|LEROY|MADEIRA|BRASTEMP|MOBIS/i], ['Compras online', /AMAZON|SHOPEE|MERCADO ?\*|MERCADOLIVRE|TEMU|ALIEXPRESS|MARKETPLACE|MAGALU/i], ['Lojas', /CENTER SHOP|AMERICANAS|SUPERLEGAL/i]],
+    'Transporte': [['Uber e 99', /UBER|^99|99APP|99POP/i], ['Estacionamento', /ESTAC|SIGAPAY/i], ['Combustível', /POSTO|SHELL|IPIRANGA/i], ['Carro', /PNEU|AUTO PECAS|OFICINA|MECANIC/i], ['Pedágio', /PEDAGIO|SEM PARAR/i]],
+    'Lazer': [['Cinema', /CINEMARK|CINESCAPE|CINEMA/i], ['Jogos', /STEAM|PLAYSTATION|XBOX/i], ['Viagens', /LACADOR|CLICKBUS|PASSAGEM|FLORYBAL|HOTEL|AIRBNB|LATAM|GOL LINHAS/i], ['Eventos', /PARQUE|PATRIMONIO DO 4|OPINIAO|SYMPLA|INGRESSO/i]],
+    'Educação': [['Faculdade', /PONTIFICIA|UNIVERSID|FACULDADE/i], ['Cursos', /HASHTAG|KIWIFY|HOTMART|UDEMY|ALURA/i]],
+    'Celular e internet': [['Operadora', /CLARO|VIVO|\bTIM\b|OI FIBRA/i]],
+    'Seguros e taxas': [['IOF', /^IOF|DEBITO DE IOF/i], ['Seguros', /SEGURO/i], ['Juros e multas', /JUROS|MULTA|ENCARGO/i], ['Tarifas', /ANUIDADE|TARIFA/i]]
+  };
+  const subAuto = (cat, t) => { if (cat === 'Cartões sem detalhe') return t.f || t.banco || ''; if (cat === 'Contas próprias') return t.o || ''; const l = (SUBS[cat] || []).find(x => x[1] && x[1].test(t.s)); return l ? l[0] : ''; };
   // Texto solto (foto lida ou PDF de outro banco): uma linha com data, nome e valor vira lançamento.
   function lerLinhas(txt, hoje) {
     const BK = ['Bradesco', 'Nubank', 'Santander', 'Caixa', 'Itaú', 'Inter', 'Banco do Brasil', 'C6', 'PicPay', 'Mercado Pago', 'Pefisa']; const plano = norm(txt); const topo = norm(txt.slice(0, 600));
@@ -310,5 +326,5 @@
       for (const q of ['parc', 'fixo', 'vari', 'plan', 'entra', 'aberta']) o[q] = r2(o[q]); o.sai = r2(o.parc + o.fixo + o.vari + o.plan + o.aberta); saldo = r2(saldo + o.entra - o.sai); o.saldo = saldo; ms.push(o); }
     return { ms, rec, ini, vc, va, hist, pixAv };
   }
-  root.Fin = { MESES, CATS, NEUTRAS, r2, norm, slug, mesAdd, mesDif, mesNome, valor, hash, chave, nomeCurto, nomeBom, categoria, lerBradesco, lerNubankCartao, lerPefisa, lerNubankConta, lerCSV, lerOFX, lerLinhas, deIA, contaId, loteId, porMes, planejar, aplicar, montar, resumo, parcelas, parcelasNoMes, recorrentes, prever, lista };
+  root.Fin = { SUBS, subAuto, MESES, CATS, NEUTRAS, r2, norm, slug, mesAdd, mesDif, mesNome, valor, hash, chave, nomeCurto, nomeBom, categoria, lerBradesco, lerNubankCartao, lerPefisa, lerNubankConta, lerCSV, lerOFX, lerLinhas, deIA, contaId, loteId, porMes, planejar, aplicar, montar, resumo, parcelas, parcelasNoMes, recorrentes, prever, lista };
 })(typeof window !== 'undefined' ? window : globalThis);
