@@ -10,18 +10,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Minhas contas">
 </head><body>
 <nav id="nav" aria-label="Seções"><div class="marca"><img src="icones/favicon.svg" alt="" width="34" height="34">Minhas contas</div>
-<a href="#resumo"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v8a2 2 0 0 1-2 2h-4v-6H9v6H5a2 2 0 0 1-2-2z"/></svg>Início</a>
-<a href="#lancamentos"><svg class="i" viewBox="0 0 24 24"><path d="M8 4v15M8 4L4 8M8 4l4 4M16 20V5M16 20l-4-4M16 20l4-4"/></svg>Extrato</a>
+<a href="#painel"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v8a2 2 0 0 1-2 2h-4v-6H9v6H5a2 2 0 0 1-2-2z"/></svg>Início</a>
+<a href="#resumo"><svg class="i" viewBox="0 0 24 24"><path d="M3 7h15a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a2 2 0 0 1 2-2h11M16 13.500h.01"/></svg>Caixa</a>
 <button id="mais" class="forte" aria-label="Adicionar"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Adicionar</span></button>
-<a href="#cartoes"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h3"/></svg>Cartões</a>
-<a href="#parcelas" class="d"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9M12 3v9h9A9 9 0 0 0 12 3z"/></svg>Parcelas</a>
-<a href="#imoveis"><svg class="i" viewBox="0 0 24 24"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M14 9h5a1 1 0 0 1 1 1v11M2 21h20M8 8h2M8 12h2M8 16h2M17 13v0M17 17v0"/></svg>Imóveis</a>
-<a href="#cofrinhos" class="d"><svg class="i" viewBox="0 0 24 24"><path d="M5 11a6 5 0 0 1 6-5h3l3-2v3.500a5 5 0 0 1 2 2.500h1.500v4H19a6 6 0 0 1-2 2.500V20h-3v-2h-4v2H7v-3.500A6 6 0 0 1 5 11zM16 11h.01M9.500 9.500h3"/></svg>Cofrinhos</a>
-<a href="#previsao" class="d"><svg class="i" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Previsão</a>
-<a href="#importar" class="d"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>Importar</a><div class="arv" id="arv"></div></nav>
+<a href="#destino"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9M12 3v9h9A9 9 0 0 0 12 3z"/></svg>Gastos</a>
+<a href="#cadastros"><svg class="i" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Cadastros</a><div class="arv pgn" id="pgn"></div><div class="arv" id="arv"></div></nav>
 <main id="app"><section class="hero"><h1>Minhas contas</h1><p id="espera" style="margin-top:8px">Abrindo seus lançamentos…</p></section></main>
 <dialog id="dlg" aria-label="Lançamento"></dialog><dialog id="menu" aria-label="Menu"></dialog><div id="aviso" role="status" hidden></div>
-<input type="file" id="arq" multiple accept=".pdf,.csv,.ofx,.txt,.xlsx,.xls,image/*" hidden>
+<input type="file" id="arqnota" multiple accept="image/*" hidden><input type="file" id="arq" multiple accept=".pdf,.csv,.ofx,.txt,.xlsx,.xls,image/*" hidden>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="logica.js"></script>

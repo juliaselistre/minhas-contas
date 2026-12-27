@@ -7,7 +7,7 @@ create policy financas_donos_ver on public.financas_donos for select to authenti
 
 create table public.financas_dados (
   dono uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  colecao text not null check (colecao in ('lotes','imoveis','config')),
+  colecao text not null check (colecao in ('lotes','imoveis','config','notas')),
   id text not null check (length(id) between 1 and 200),
   dados jsonb not null check (jsonb_typeof(dados) = 'object' and pg_column_size(dados) < 1000000),
   atualizado_em timestamptz not null default now(),

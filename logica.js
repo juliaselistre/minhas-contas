@@ -33,7 +33,7 @@
     [/SPOTIFY/i, 'Assinaturas e apps', 'Spotify'], [/YOUTUBE/i, 'Assinaturas e apps', 'YouTube'], [/CAPCUT/i, 'Assinaturas e apps', 'CapCut'], [/AUDIBLE/i, 'Assinaturas e apps', 'Audible'],
     [/G1SK|GOOGLE ?\*?ONE|GOOGLE GOOGLE/i, 'Assinaturas e apps', 'Google One'], [/MY FINANCES/i, 'Assinaturas e apps', 'My Finances'], [/CLAUDE|ANTHROPIC/i, 'Assinaturas e apps', 'Claude'],
     [/AMAZON PRIME CANAIS/i, 'Assinaturas e apps', 'Prime Video Canais'], [/MELIMAIS/i, 'Assinaturas e apps', 'Meli+'], [/NIMTECH/i, 'Assinaturas e apps', 'Nimtech'],
-    [/NETFLIX|DISNEY|HBO|GLOBOPLAY|APPLE\.COM|OPENAI|CHATGPT|CANVA/i, 'Assinaturas e apps'], [/WELLHUB|GYMPASS/i, 'Assinaturas e apps', 'Wellhub'],
+    [/NETFLIX/i, 'Assinaturas e apps', 'Netflix'], [/CANVA/i, 'Assinaturas e apps', 'Canva'], [/AMAZON AD FREE/i, 'Assinaturas e apps', 'Prime Video sem anúncios'], [/SERIESGUIDE/i, 'Assinaturas e apps', 'SeriesGuide'], [/GOOGLE PLAY P/i, 'Assinaturas e apps', 'Google Play'], [/DISNEY|HBO|GLOBOPLAY|APPLE\.COM|OPENAI|CHATGPT|CANVA/i, 'Assinaturas e apps'], [/WELLHUB|GYMPASS/i, 'Assinaturas e apps', 'Wellhub'],
     [/PANVEL|FARMA|DROGA|CLINIC|LABORAT|HOSPITAL|ODONTO/i, 'Saúde e farmácia'],
     [/BELSHOP|BELEZA NA WEB|BOTICARIO|RENNER|CEA MODAS|C&A|CALCADOS|RIACHUELO|\bZARA\b|SEPHORA/i, 'Beleza e roupas'],
     [/CARREFOUR|GECEPEL|CESTTO|QUITANDINHA|BOURBON|ZAFFARI|SUPERMERC|ATACAD|PADARIA|ASUN/i, 'Mercado'],
@@ -203,7 +203,7 @@
     'Moradia': [['Manutenção', /INOVAFER|MANUTEN|CHAVEIRO|ELETRIC|ENCANAD/i], ['Contas da casa', /CEEE|EQUATORIAL|DMAE|CORSAN|\bLUZ\b|\bGAS\b/i], ['Condomínio', /GARANTE|COND\b|CONDOM/i], ['Aluguel', /GRPQA|QUINTO|ALUGUEL/i]],
     'Mercado': [['Padaria', /PADARIA|CONFEIT/i], ['Mercadinho', /QUITANDINHA|MINIMERC/i], ['Supermercado', /CESTTO|GECEPEL|BOURBON|CARREFOUR|ZAFFARI|ASUN|SUPERMERC|ATACAD/i]],
     'Restaurantes e delivery': [['Delivery', /IFD|IFOOD|99 ?FOOD|DELIVERY/i], ['Cafés e doces', /CAFE|CACAU|CHOCOLAT|SORVET|DOCERIA|CREMOLATTO|EMPADA/i], ['Rolês', /\bZIG\b|BEER|BRITABAR|BREWPUB|\bBAR\b|GUAVA|CAMPEIRO|BEBS?$/i], ['Restaurantes', /RESTAUR|BURRITO|TEMAKI|COCINA|ESPETARIA|JERONIMO|SUSHI|PIZZA|GALETO|OCEANICA|BRICK|BURGER/i]],
-    'Assinaturas e apps': [['Streaming e música', /SPOTIFY|YOUTUBE|NETFLIX|PRIME|DISNEY|HBO|GLOBOPLAY|AUDIBLE|SERIESGUIDE/i], ['Trabalho e IA', /OPENAI|CHATGPT|CLAUDE|ANTHROPIC|CAPCUT|CANVA/i], ['Nuvem', /GOOGLE ?\*?ONE|G1SK|GOOGLE GOOGLE|ICLOUD/i], ['Academia', /WELLHUB|GYMPASS/i], ['Finanças', /NIMTECH|MY FINANCES/i], ['Clubes', /MELIMAIS|IFOOD CLUB/i]],
+    'Assinaturas e apps': [['Streaming e música', /SPOTIFY|YOUTUBE|NETFLIX|PRIME|AMAZON AD|DISNEY|HBO|GLOBOPLAY|AUDIBLE|SERIESGUIDE/i], ['Trabalho e IA', /OPENAI|CHATGPT|CLAUDE|ANTHROPIC|CAPCUT|CANVA/i], ['Nuvem', /GOOGLE ?\*?ONE|G1SK|GOOGLE GOOGLE|ICLOUD/i], ['Academia', /WELLHUB|GYMPASS/i], ['Finanças', /NIMTECH|MY FINANCES/i], ['Clubes', /MELIMAIS|IFOOD CLUB/i]],
     'Saúde e farmácia': [['Remédios', /PANVEL|FARMA|DROGA|DIMED/i], ['Exames', /LABORAT|EXAME/i], ['Consultas', /CLINIC|PSICO|HOSPITAL|ODONTO/i], ['Academia', null]],
     'Beleza e roupas': [['Roupas e calçados', /RENNER|CEA MODAS|C ?&?A MODAS|C&A|CALCAD|RIACHUELO|\bZARA\b|443 - RS/i], ['Cosméticos', /BELSHOP|BELEZA NA WEB|BOTICARIO|SEPHORA/i], ['Salão e cuidados', null]],
     'Compras e casa': [['Casa e móveis', /^LOJA \d{4}|LEROY|MADEIRA|BRASTEMP|MOBIS/i], ['Compras online', /AMAZON|SHOPEE|MERCADO ?\*|MERCADOLIVRE|TEMU|ALIEXPRESS|MARKETPLACE|MAGALU/i], ['Lojas', /CENTER SHOP|AMERICANAS|SUPERLEGAL/i]],
@@ -214,6 +214,65 @@
     'Seguros e taxas': [['IOF', /^IOF|DEBITO DE IOF/i], ['Seguros', /SEGURO/i], ['Juros e multas', /JUROS|MULTA|ENCARGO/i], ['Tarifas', /ANUIDADE|TARIFA/i]]
   };
   const subAuto = (cat, t) => { if (cat === 'Cartões sem detalhe') return t.f || t.banco || ''; if (cat === 'Contas próprias') return t.o || ''; const l = (SUBS[cat] || []).find(x => x[1] && x[1].test(t.s)); return l ? l[0] : ''; };
+  // ---------- assinaturas ----------
+  const dMais = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const dDif = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5);
+  const mMais = (d, n, dia) => { const m = mesAdd(d.slice(0, 7), n), u = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 0)).getUTCDate(); return m + '-' + pad(Math.min(dia || +d.slice(8), u)); };
+  const renova = (d, ciclo, dia) => ciclo === 'ano' ? mMais(d, 12, dia) : ciclo === 'semana' ? dMais(d, 7) : ciclo === 'tri' ? mMais(d, 3, dia) : mMais(d, 1, dia);
+  const porMesDe = (v, ciclo) => ciclo === 'ano' ? v / 12 : ciclo === 'semana' ? v * 52 / 12 : ciclo === 'tri' ? v / 3 : v;
+  function assinaturas(txs, hoje, conf) {
+    conf = conf || {}; const G = {};
+    txs.filter(t => t.k === 'gasto' && !t.n && t.v < 0).forEach(t => { const c = conf[t.ch] || {}; if (c.fora || !(t.cat === 'Assinaturas e apps' || c.inclui)) return; (G[t.ch] = G[t.ch] || []).push(t); });
+    const out = [], fecha = (id, L) => {
+      L.sort((a, b) => a.d.localeCompare(b.d)); const c = conf[id] || {}, u = L[L.length - 1], dia = +u.d.slice(8), v = r2(-u.v); const gs = L.slice(1).map((t, i) => dDif(L[i].d, t.d)).filter(x => x > 3).sort((a, b) => a - b), g = gs[gs.length >> 1];
+      let chute = false, ciclo = c.ciclo || (!g ? (chute = true, v >= 150 ? 'ano' : 'mes') : g < 12 ? 'semana' : g < 50 ? 'mes' : g < 130 ? 'tri' : 'ano');
+      let prox = renova(u.d, ciclo, dia), atrasada = false; const esperada = prox, folga = ciclo === 'semana' ? 5 : 12;
+      let st = dDif(esperada, hoje) > folga ? 'parada' : 'ativa'; if (c.prox) { prox = c.prox; st = 'ativa'; } if (c.st) st = c.st;
+      if (st === 'ativa') while (prox < hoje) { atrasada = !c.prox; prox = renova(prox, ciclo, dia); }
+      const val = c.v || v, real = r2(L.reduce((a, t) => a - t.v, 0)), ini = L[0]; let antes = 0; if (c.desde && c.desde < ini.d.slice(0, 7)) antes = r2(mesDif(c.desde, ini.d.slice(0, 7)) * porMesDe(-ini.v, ciclo));
+      const muda = L.filter((t, i) => i && Math.abs(t.v - L[i - 1].v) > .03 * Math.abs(L[i - 1].v)).pop();
+      out.push({ id, ch: u.ch, nome: c.nome || u.nome, st, ciclo, chute: chute && !c.ciclo && !c.prox, v: val, mes: r2(porMesDe(val, ciclo)), prox, esperada: atrasada ? esperada : '', real, antes, total: r2(real + antes), qtd: L.length, desde: ini.d, ult: u.d, L, banco: u.banco, tipo: u.tipo, subiu: muda ? { de: r2(-L[L.indexOf(muda) - 1].v), para: r2(-muda.v), d: muda.d } : null, voltou: c.st === 'cancelada' && c.em && L.some(t => t.d > c.em) }); };
+    Object.entries(G).forEach(([ch, L]) => { const pm = {}; L.forEach(t => (pm[t.d.slice(0, 7)] = pm[t.d.slice(0, 7)] || new Set()).add(Math.round(t.v * 2)));
+      if (!Object.values(pm).some(s => s.size > 1)) return fecha(ch, L); const C = []; L.sort((a, b) => a.d.localeCompare(b.d)).forEach(t => { const c = C.find(c => Math.abs(c[0].v - t.v) < .02 * Math.abs(t.v)); c ? c.push(t) : C.push([t]); });
+      C.forEach(c => fecha(ch + '#' + Math.round(-c[0].v * 100), c)); });
+    Object.entries(conf).filter(([, c]) => c.man).forEach(([id, c]) => { let prox = c.prox || hoje; const dia = +prox.slice(8); const st = c.st || 'ativa'; if (st === 'ativa') while (prox < hoje) prox = renova(prox, c.ciclo, dia); const n = c.desde ? Math.max(0, mesDif(c.desde, hoje.slice(0, 7))) : 0, antes = r2(n * porMesDe(c.v, c.ciclo)); out.push({ id, man: true, nome: c.nome, st, ciclo: c.ciclo, v: c.v, mes: r2(porMesDe(c.v, c.ciclo)), prox, esperada: '', real: 0, antes, total: antes, qtd: 0, desde: c.desde ? c.desde + '-01' : '', ult: '', L: [], banco: '', subiu: null }); });
+    return out.sort((a, b) => b.mes - a.mes);
+  }
+  // cobranças iguais todo mês em outras categorias: podem ser assinatura
+  function parecemAssinatura(txs, conf) { const G = {}; txs.filter(t => t.k === 'gasto' && !t.n && t.tipo === 'cartao' && t.cat !== 'Assinaturas e apps' && !((conf || {})[t.ch])).forEach(t => (G[t.ch] = G[t.ch] || []).push(t)); return Object.values(G).filter(L => { const ms = new Set(L.map(t => t.mes)), v = L[0].v; return ms.size >= 3 && ms.size === L.length && L.every(t => Math.abs(t.v - v) < .03 * Math.abs(v)); }).map(L => ({ ch: L[0].ch, nome: L[0].nome, v: r2(-L[L.length - 1].v), n: L.length })); }
+
+  // ---------- necessário, escolha ou dá para cortar ----------
+  const NECC = { 'Moradia': 'n', 'Mercado': 'n', 'Saúde e farmácia': 'n', 'Celular e internet': 'n', 'Educação': 'n', 'Seguros e taxas': 'n', 'Transporte': 'n', 'Restaurantes e delivery': 'e', 'Assinaturas e apps': 'e', 'Beleza e roupas': 'e', 'Compras e casa': 'e', 'Lazer': 'e', 'Presentes': 'e' };
+  const nivel = (t, conf) => { const c = conf || {}; return t.q || c['r:' + t.ch] || c['c:' + t.cat] || (t.cat === 'Contas próprias' && t.o === 'Caixa' ? 'n' : NECC[t.cat]) || ''; };
+
+  // ---------- notas do mercado ----------
+  const GRUPOS = [
+    ['Limpeza', /DETERG|SABAO|AMACIANTE|DESINF|ALVEJ|AGUA SANIT|ESPONJA|LIMP|MULTIUSO|SACO LIXO|PANO |LAVA ROUPA|\bOMO\b|\bYPE\b|\bVEJA\b|LUSTRA|INSETIC/, 'n'], ['Higiene', /SABONETE|SHAMPOO|CONDICION|CREME DENTAL|PASTA DENT|ESCOVA|PAPEL HIG|P HIG|DESODOR|ABSORV|FRALDA|COTONETE|ALGODAO|APARELHO BARB|LENCO|HIDRATANTE/, 'n'], ['Pet', /RACAO|\bPET\b|WHISKAS|PEDIGREE|AREIA GATO|SACHE GATO/, 'n'],
+    ['Bebidas alcoólicas', /CERVEJ|\bCERV\b|VINHO|VODKA|\bGIN\b|WHISKY|ESPUMANTE|CHOPP|HEINEKEN|SKOL|BRAHMA|CORONA|LICOR|CACHACA/, 'e'], ['Refrigerantes e sucos', /REFRIG|COCA|GUARANA|PEPSI|SPRITE|FANTA|SUCO|NECTAR|ENERGET|RED BULL|MONSTER|\bCHA\b|H2O|AGUA (MIN|COM|SEM|S GAS|C GAS)/, 'e'],
+    ['Congelados e prontos', /CONGEL|PIZZA|LASANHA|NUGGET|HAMBURG|EMPANAD|SORVETE|ACAI|PRATO PRONTO|MIOJO|LAMEN|INSTANT/, 'e'], ['Doces e lanches', /CHOCOL|\bCHOC\b|BOMBOM|BALA |BISC|BOLACHA|SALGADINHO|DORITOS|RUFFLES|CHEETOS|SNACK|GOMA|WAFER|PIPOCA|DOCE|SOBREMESA|BOLO|NUTELLA|LEITE COND|OREO|KIT KAT/, 'e'],
+    ['Carnes e peixes', /CARNE|FRANGO|\bFGO\b|BOVIN|\bBOV\b|SUIN|PEIXE|TILAPIA|SALMAO|ATUM|SARDINHA|PATINHO|ALCATRA|PICANHA|COXAO|ACEM|LINGUICA|BACON|COXA|PEITO|FILE|COSTEL|MOIDA|CAMARAO/, 'n'], ['Leite e frios', /LEITE|QUEIJO|\bQJO\b|IOGUR|\bIOG\b|MANTEIGA|REQUEIJ|PRESUNTO|MORTAD|CREME DE LEITE|\bNATA\b|MUSSAR|MUCAR|RICOTA|MARGARINA|SALAME|PETIT|DANONE|\bOVOS?\b/, 'n'],
+    ['Hortifruti', /BANANA|MACA\b|LARANJA|LIMAO|TOMATE|CEBOLA|BATATA|ALFACE|CENOURA|ALHO|ABACAT|MAMAO|MANGA|\bUVA|MORANGO|BERGAMOTA|MELANCIA|MELAO|\bPERA\b|KIWI|BROCOL|COUVE|ESPINAFRE|PEPINO|PIMENTAO|ABOBR|ABOBORA|BETERRABA|RUCULA|AIPIM|MANDIOCA|GENGIBRE|TEMPERO VERDE|SALSA|CHEIRO|COGUMELO|REPOLHO|VAGEM|MARACUJA|ABACAXI|HORTI/, 'n'], ['Padaria', /\bPAO\b|PAES|BAGUETE|TORRADA|CROISSANT|CACETINHO|WRAP|TORTILH/, 'n'],
+    ['Mercearia', /ARROZ|FEIJAO|MASSA|MACARRAO|ESPAGUETE|FARINHA|ACUCAR|\bSAL\b|OLEO|AZEITE|CAFE|MOLHO|EXTRATO|MILHO|ERVILHA|AVEIA|GRANOLA|CEREAL|LENTILHA|GRAO|VINAGRE|MAIONESE|KETCHUP|MOSTARDA|TEMPERO|CALDO|FERMENTO|AMIDO|CREMOGEMA|TAPIOCA|ACHOC|NESCAU|TODDY|CASTANHA|AMENDO|\bMEL\b|GELEIA|ADOCANTE|ERVA MATE|CHIA|AZEITONA|PALMITO|SELETA|CREAM CRACKER/, 'n']];
+  const semAc = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  const chItem = s => norm(s).slice(0, 28), grupoItem = (s, conf) => (conf && conf[chItem(s)]) || (GRUPOS.find(g => g[1].test(semAc(s))) || ['Outros'])[0], nivGrupo = g => (GRUPOS.find(x => x[0] === g) || [0, 0, 'n'])[2];
+  // texto do cupom (foto lida ou página da nota) vira itens; a soma confere com o total impresso
+  function lerNota(txt, hoje) {
+    const N = s => { s = String(s).replace(/\s/g, ''); return /,/.test(s) ? parseFloat(s.replace(/\./g, '').replace(',', '.')) : parseFloat(s); }; const UN = '(UNID|UND|UN|UM|KG|K9|PCT|PC|PT|CX|LT|L|FD|FR|BD|DZ|GF|GL|SC|ML|G|MT|M|BJ|PAR|KIT|EA)';
+    let t = String(txt).replace(/\r/g, '').replace(/[|_~]/g, ' ').replace(/(\d)\s?,\s?(\d{2,3})\b/g, '$1,$2'); const itens = []; let fim = false, guarda = '';
+    // página da SEFAZ: nome (Código: 1) Qtde.:2 UN: UN Vl. Unit.: 5,49 Vl. Total 10,98
+    const web = [...t.matchAll(/([^()\n]{3,80}?)\s*\(\s*C[óo]digo:?\s*[\w.-]*\s*\)\s*Qtde\.?:?\s*([\d.,]+)\s*UN:?\s*(\w+)\s*Vl\.?\s*Unit\.?:?\s*([\d.,]+)\s*Vl\.?\s*Total\s*(?:R\$)?\s*([\d.,]+)/gi)];
+    if (web.length) web.forEach(m => itens.push({ s: m[1].replace(/^.*?Vl\.? Total\s*[\d.,]+\s*/i, '').trim(), q: N(m[2]), u: m[3].toUpperCase(), vu: N(m[4]), v: N(m[5]) }));
+    else { const re = new RegExp('^(.*?)\\s*(\\d{1,4}(?:[.,]\\d{1,4})?)\\s*' + UN + '\\s*[xX*×]?\\s*(?:R\\$)?\\s*(\\d{1,4}(?:\\.\\d{3})?,\\d{2,3})\\b.*?(\\d{1,3}(?:\\.\\d{3})*,\\d{2})\\s*[A-Z0-9]{0,3}\\s*$', 'i');
+      const nome = s => s.replace(/^[^\wÀ-ÿ]+/, '').replace(/^\W*\d{1,3}\s+(?=\d{3,}|[A-Za-z])/, '').replace(/^\W*\d{4,14}\s*[-.]?\s*/, '').replace(/^(?:\S*\d\S*\s+)+(?=[A-Za-zÀ-ÿ]{3})/, '').replace(/\s{2,}/g, ' ').replace(/^[^\wÀ-ÿ]+|[^\wÀ-ÿ%)]+$/g, '').trim(), temNome = s => (s.match(/[A-Za-zÀ-ÿ]/g) || []).length >= 3;
+      t.split('\n').forEach(l => { l = l.trim(); if (!l || fim) return; if (/^(QTD\.?|QTDE\.?|QUANT\w*)\s*(TOTAL|DE ITENS|ITENS)|^(SUB)?\s?TOTAL\b|^VALOR (TOTAL|A PAGAR)|^FORMA (DE )?PAG/i.test(l) && itens.length) { fim = true; return; }
+        if (/CNPJ|CPF|\bIE\b|INSC|DOCUMENTO|DANFE|NFC-?E|C[ÓO]DIGO\s+DESC|DESCRI[ÇC][ÃA]O|\bRUA\b|\bAV\b|CONSUMIDOR/i.test(l) && !re.test(l)) { guarda = ''; return; }
+        const dsc = l.match(/^DESC(?:ONTO)?\b.*?(\d+,\d{2})/i); if (dsc && itens.length) { const u = itens[itens.length - 1]; u.v = r2(u.v - N(dsc[1])); return; }
+        const m = l.match(re); if (m) { let s = nome(m[1]); if (!temNome(s)) s = nome(guarda); guarda = ''; const q = N(m[2]), vu = N(m[4]), v = N(m[5]); if (temNome(s) && v > 0) itens.push({ s, q, u: m[3].toUpperCase().replace('K9', 'KG').replace(/^(UNID|UND|UM)$/, 'UN'), vu, v }); return; }
+        if (temNome(l)) guarda = l; }); }
+    itens.forEach(i => { i.s = i.s.slice(0, 60); }); const T = [...t.matchAll(/(?:VALOR\s+(?:TOTAL|A PAGAR)|TOTAL)\s*(?:R\s?\$)?[^\d\n]*(\d{1,3}(?:\.\d{3})*,\d{2})/gi)].map(m => N(m[1])), pg = t.match(/VALOR\s+A\s+PAGAR[^\d\n]*(\d{1,3}(?:\.\d{3})*,\d{2})/i), soma = r2(itens.reduce((a, i) => a + i.v, 0));
+    const total = pg ? N(pg[1]) : T.find(x => Math.abs(x - soma) < .02) ?? (T.length ? Math.max(...T) : soma); const dm = t.match(/(\d{2})\/(\d{2})\/(20\d{2})/); const linhas = t.split('\n').map(x => x.trim()).filter(x => (x.match(/[A-Za-zÀ-ÿ]/g) || []).length > 4), loja = (linhas.slice(0, 12).find(x => /LTDA|S\.?A\.?$|COMERC|SUPERM|MERCAD|ATACAD|CIA|EIRELI|FARMA/i.test(x)) || linhas[0] || '').replace(/CNPJ.*/i, '').replace(/^[^\wÀ-ÿ]+|[^\wÀ-ÿ.)]+$/g, '').slice(0, 40).trim();
+    return { loja, d: dm && +dm[2] <= 12 ? `${dm[3]}-${dm[2]}-${dm[1]}` : hoje, total, soma, itens };
+  }
   // Texto solto (foto lida ou PDF de outro banco): uma linha com data, nome e valor vira lançamento.
   function lerLinhas(txt, hoje) {
     const BK = ['Bradesco', 'Nubank', 'Santander', 'Caixa', 'Itaú', 'Inter', 'Banco do Brasil', 'C6', 'PicPay', 'Mercado Pago', 'Pefisa']; const plano = norm(txt); const topo = norm(txt.slice(0, 600));
@@ -326,5 +385,5 @@
       for (const q of ['parc', 'fixo', 'vari', 'plan', 'entra', 'aberta']) o[q] = r2(o[q]); o.sai = r2(o.parc + o.fixo + o.vari + o.plan + o.aberta); saldo = r2(saldo + o.entra - o.sai); o.saldo = saldo; ms.push(o); }
     return { ms, rec, ini, vc, va, hist, pixAv };
   }
-  root.Fin = { SUBS, subAuto, MESES, CATS, NEUTRAS, r2, norm, slug, mesAdd, mesDif, mesNome, valor, hash, chave, nomeCurto, nomeBom, categoria, lerBradesco, lerNubankCartao, lerPefisa, lerNubankConta, lerCSV, lerOFX, lerLinhas, deIA, contaId, loteId, porMes, planejar, aplicar, montar, resumo, parcelas, parcelasNoMes, recorrentes, prever, lista };
+  root.Fin = { assinaturas, parecemAssinatura, renova, dDif, dMais, mMais, nivel, GRUPOS, chItem, grupoItem, nivGrupo, lerNota, SUBS, subAuto, MESES, CATS, NEUTRAS, r2, norm, slug, mesAdd, mesDif, mesNome, valor, hash, chave, nomeCurto, nomeBom, categoria, lerBradesco, lerNubankCartao, lerPefisa, lerNubankConta, lerCSV, lerOFX, lerLinhas, deIA, contaId, loteId, porMes, planejar, aplicar, montar, resumo, parcelas, parcelasNoMes, recorrentes, prever, lista };
 })(typeof window !== 'undefined' ? window : globalThis);
