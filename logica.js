@@ -116,13 +116,13 @@
       }
     });
     out.txs = out.txs.map(x => {
-      const t = { d: x.d, v: x.v }; const nome = x.b.split(/\s+-\s+/)[0].replace(/\(Transfer.*$/, '').trim();
+      const t = { d: x.d, v: x.v }; let nome = x.b.split(/\s+-\s+/)[0].replace(/\(Transfer.*$/, '').trim().replace(/^\d{2}\.\d{3}\.\d{3}\s+(?=\D)/, ''); const ap = nome.match(/^(.+?)\s*\((.{3,})$/); if (ap) { const q = ap[2].replace(/\)$/, '').trim(); nome = q.replace(/^\d{2}\.\d{3}\.\d{3}\s+/, ''); if (norm(q) !== norm(ap[1])) t.x = ap[1].split('|')[0].trim(); }
       t.t = /Pix/i.test(x.a) ? (x.v > 0 ? 'Pix recebido' : 'Pix enviado') : /Transfer/i.test(x.a) ? (x.v > 0 ? 'Pix recebido' : 'Pix enviado') : /boleto/i.test(x.a) ? 'Boleto' : /d[ée]bito/i.test(x.a) ? 'Débito' : /fatura/i.test(x.a) ? 'Fatura' : '';
       t.s = nome ? titulo(nome) : x.a.trim();
       if (/^Pagamento de fatura/i.test(x.a)) { t.s = 'Fatura do cartão Nubank'; t.f = 'Nubank'; }
       if (/boleto/i.test(x.a) && /^BANCO |PEFISA/i.test(nome)) { t.f = titulo(nome.replace(/^BANCO | S\.?A.*$/gi, '')); if (/^BANCO /i.test(nome)) t.s = 'Fatura do cartão ' + t.f; }
       if (/FATURA PEFISA/i.test(nome)) { t.f = 'Pefisa'; t.s = 'Pefisa'; }
-      if (dono && norm(nome) === dono) { const bk = (x.b.match(/SANTANDER|CAIXA|ITA[ÚU]|BRADESCO|INTER|C6|PICPAY|MERCADO PAGO|BRASIL|NU PAG/i) || ['outro banco'])[0]; t.o = titulo(bk.toUpperCase()); t.s = (x.v > 0 ? 'Da minha conta ' : 'Para minha conta ') + t.o; }
+      if (dono && norm(nome) === dono) { const bk = (x.b.match(/SANTANDER|99PAY|\bXP\b|CAIXA|ITA[ÚU]|BRADESCO|INTER|C6|PICPAY|MERCADO PAGO|BRASIL|NU PAG/i) || ['outro banco'])[0]; t.o = bk === '99PAY' ? '99Pay' : bk === 'XP' ? 'XP' : titulo(bk.toUpperCase()); t.s = (x.v > 0 ? 'Da minha conta ' : 'Para minha conta ') + t.o; }
       return t;
     });
     return [out];
