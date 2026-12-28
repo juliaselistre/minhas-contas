@@ -107,3 +107,4 @@ alter table public.financas_dados add constraint financas_dados_colecao_check ch
 -- mundo_conectar_widget(): gera o código do aplicativo do widget, até 3 celulares por pessoa (mundo_vitrines.tipo = 'app').
 -- Histórico e notificações: mundo_recados. O gatilho mundo_registra_humor grava toda troca de carinha (app ou widget);
 -- a função do servidor grava carinhos, tarefas, casa e lembretes. Lembrete (para) só aparece para a destinatária. Cada uma pode apagar o que é seu.
+-- Coleção plano: uma linha por tarefa da casa na semana (id = segunda-feira~código). st: 'ped' espera aceite, 'sim' aceita, 'nao' recusada com mot.

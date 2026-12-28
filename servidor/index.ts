@@ -40,9 +40,9 @@ async function avisaOutra(uid: string, b: { tipo: string; texto?: unknown; nota?
   const { count } = await sb.from("mundo_enviados").select("chave", { count: "exact", head: true }).eq("user_id", uid).like("chave", "msg|%").gte("em", new Date(Date.now() - 36e5).toISOString()); if ((count || 0) >= 40) return { n: 0 };
   const o = ok(await sb.from("mundo_membros").select("user_id").eq("espaco", eu.espaco).neq("user_id", uid).maybeSingle()); if (!o) return { n: 0 };
   // fica em Notificações mesmo que o aviso no celular esteja desligado; o humor é registrado pelo próprio banco
-  if (["carinho", "tarefa", "feita", "casa"].includes(b.tipo)) { const r = await sb.from("mundo_recados").insert({ espaco: eu.espaco, de: uid, tipo: b.tipo, x: String(b.texto || "").slice(0, 140) || null }); if (r.error) console.error(r.error); }
+  if (["carinho", "tarefa", "feita", "casa", "aceita", "negada"].includes(b.tipo)) { const r = await sb.from("mundo_recados").insert({ espaco: eu.espaco, de: uid, tipo: b.tipo, x: (String(b.texto || "").slice(0, 140) + (b.tipo === "negada" ? `. ${String(b.nota || "").slice(0, 200)}` : "")) || null }); if (r.error) console.error(r.error); }
   const cf = ok(await sb.from("financas_dados").select("dados").eq("dono", o.user_id).eq("colecao", "config").eq("id", "avisos").maybeSingle())?.dados || {}, x = String(b.texto || "").slice(0, 140), N = eu.nome;
-  const T: any = { humor: [`${N} está ${x.toLowerCase()}`, String(b.nota || "").slice(0, 140) || "Toque para ver", "#nos", cf.humor], carinho: [`${N} te mandou um carinho`, x || "Só porque sim", "#nos", cf.humor], tarefa: [`${N} te passou uma tarefa`, x, "#tarefas", cf.tarefa], feita: [`${N} fez o que você pediu`, x, "#tarefas", cf.tarefa], casa: [`${N} cuidou da casa`, x, "#lar", cf.feito] };
+  const T: any = { humor: [`${N} está ${x.toLowerCase()}`, String(b.nota || "").slice(0, 140) || "Toque para ver", "#nos", cf.humor], carinho: [`${N} te mandou um carinho`, x || "Só porque sim", "#nos", cf.humor], tarefa: [`${N} te pediu uma tarefa`, x, "#tarefas", cf.tarefa], aceita: [`${N} aceitou seu pedido`, x, "#tarefas", cf.tarefa], negada: [`${N} não pode: ${x}`, String(b.nota || "").slice(0, 200), "#tarefas", cf.tarefa], feita: [`${N} fez o que você pediu`, x, "#tarefas", cf.tarefa], casa: [`${N} cuidou da casa`, x, "#lar", cf.feito] };
   const t = T[b.tipo]; if (!t || t[3] === 0) return { n: 0 };
   await sb.from("mundo_enviados").insert({ chave: `msg|${crypto.randomUUID()}`, user_id: uid });
   return await manda(o.user_id, { titulo: t[0], corpo: t[1], url: t[2], tag: b.tipo });
@@ -55,7 +55,7 @@ async function tique() {
     const eu = mem.find((x: any) => x.user_id === id); if (!eu) continue;
     const [p, c] = await Promise.all([
       sb.from("financas_dados").select("colecao,id,dados").eq("dono", id).or(`colecao.in.(remedios,agenda,tarefas),and(colecao.eq.tomados,id.gte.${mes.slice(0, 4)}-01),and(colecao.eq.config,id.eq.avisos)`).limit(1000),
-      sb.from("mundo_dados").select("colecao,id,dados").eq("espaco", eu.espaco).or(`colecao.in.(agenda,tarefas,rotina),and(colecao.eq.feitos,id.like.${mes}*)`).limit(1000)]);
+      sb.from("mundo_dados").select("colecao,id,dados").eq("espaco", eu.espaco).or(`colecao.in.(agenda,tarefas,rotina),and(colecao.eq.plano,id.gte.${new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)}),and(colecao.eq.feitos,id.like.${mes}*)`).limit(1000)]);
     const G = (r: any) => { const o: any = {}; for (const x of ok(r)) (o[x.colecao] = o[x.colecao] || {})[x.id] = x.dados; return o; };
     for (const v of avisos({ id, priv: G(p), com: G(c), membros: mem.filter((x: any) => x.espaco === eu.espaco) }, a)) {
       const r = await sb.from("mundo_enviados").insert({ chave: v.chave, user_id: id }); if (r.error) continue; // já avisado

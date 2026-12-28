@@ -40,11 +40,11 @@ export function avisos(u, agora) {
   const compromisso = (k, x, d, titulo, url) => { if (!x.av || x.av === 'nao') return; const b = x.av === 'vespera' ? min(soma(d, -1), '20:00') : x.av === 'manha' || !x.h ? min(d, '09:00') : min(d, x.h) - +x.av; if (na(b)) poe(`${k}|${d}|${x.h || ''}|${x.av}`, titulo, `${d === agora.d ? 'Hoje' : d === soma(agora.d, 1) ? 'Amanhã' : d.slice(8) + '/' + d.slice(5, 7)}${x.h ? ' às ' + x.h : ''}${x.lo ? ', ' + x.lo : ''}`, url); };
   for (const col of [P, C]) {
     for (const [id, e] of Object.entries(col.agenda || {})) for (let i = 0; i <= 2; i++) { const d = soma(agora.d, i); if (cai(e, d)) compromisso('ag|' + id, e, d, e.t, '#agenda'); }
-    for (const [id, x] of Object.entries(col.tarefas || {})) if (!x.f && x.d && (col === P || !x.q || quem(x.q, u.membros) === u.id)) compromisso('ta|' + id, x, x.d, x.t, '#tarefas');
+    for (const [id, x] of Object.entries(col.tarefas || {})) if (!x.f && x.d && x.st !== 'ped' && x.st !== 'nao' && (col === P || !x.q || quem(x.q, u.membros) === u.id)) compromisso('ta|' + id, x, x.d, x.t, '#tarefas');
   }
   // foguinho: só se a casa tem rotina e ninguém registrou nada hoje
   const hc = cf.hcasa || '20:00';
-  if (cf.casa !== 0 && Object.keys(C.rotina || {}).length && na(min(agora.d, hc))) { const fez = Object.values(C.feitos || {}).some(m => Object.values(m.L || {}).some(x => x.d === agora.d)); if (!fez) poe(`fogo|${agora.d}`, 'O foguinho da casa está quase apagando', 'Uma tarefa rápida já mantém ele aceso', '#lar'); }
+  if (cf.casa !== 0 && (Object.keys(C.rotina || {}).length || Object.keys(C.plano || {}).length) && na(min(agora.d, hc))) { const fez = Object.values(C.feitos || {}).some(m => Object.values(m.L || {}).some(x => x.d === agora.d)); if (!fez) poe(`fogo|${agora.d}`, 'O foguinho da casa está quase apagando', 'Uma tarefa rápida já mantém ele aceso', '#lar'); }
   return o;
 }
 export const quem = (q, M) => q === 'outra' ? (M[1] || {}).user_id || 'outra' : q;
