@@ -30,6 +30,7 @@
     async perfil(nome, cor) { ok(await sb.from('mundo_membros').update({ nome, cor }).eq('user_id', uid)); await carregarNosso(); },
     recados: () => recados, recadosFim: () => recadosFim,
     async maisRecados() { if (!recados.length) return; const L = ok(await sb.from('mundo_recados').select(CR).lt('id', recados[recados.length - 1].id).order('id', { ascending: false }).limit(200)); recadosFim = L.length < 200; const ja = new Set(recados.map(x => x.id)); recados = [...recados, ...L.filter(x => !ja.has(x.id))]; },
+    async tiraAviso(t) { try { const d = new Date(); d.setHours(0, 0, 0, 0); await sb.from('mundo_recados').delete().eq('tipo', 'casa').eq('de', uid).eq('x', String(t).slice(0, 140)).gte('em', d.toISOString()); recados = recados.filter(x => !(x.tipo === 'casa' && x.de === uid && x.x === String(t).slice(0, 140) && new Date(x.em) >= d)); } catch {} },
     async apagaRecado(id) { ok(await sb.from('mundo_recados').delete().eq('id', id)); recados = recados.filter(x => x.id !== id); },
     google: c => fala({ acao: 'google', ...c }),
     async feedAgenda() { return CONFIG.url + '/functions/v1/nosso-mundo?ics=' + ok(await sb.rpc('mundo_feed_agenda')); },
