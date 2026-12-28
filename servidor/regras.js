@@ -42,6 +42,8 @@ export function avisos(u, agora) {
     for (const [id, e] of Object.entries(col.agenda || {})) for (let i = 0; i <= 2; i++) { const d = soma(agora.d, i); if (cai(e, d)) compromisso('ag|' + id, e, d, e.t, '#agenda'); }
     for (const [id, x] of Object.entries(col.tarefas || {})) if (!x.f && x.d && x.st !== 'ped' && x.st !== 'nao' && (col === P || !x.q || quem(x.q, u.membros) === u.id)) compromisso('ta|' + id, x, x.d, x.t, '#tarefas');
   }
+  // saúde: o aviso não diz qual é a consulta
+  for (const [id, x] of Object.entries(P.cuidados || {})) if (!x.f && x.d) compromisso('cd|' + id, { ...x, lo: '' }, x.d, { consulta: 'Você tem uma consulta', exame: 'Você tem um exame' }[x.tp] || 'Lembrete de cuidado', '#saude');
   // foguinho: só se a casa tem rotina e ninguém registrou nada hoje
   const hc = cf.hcasa || '20:00';
   if (cf.casa !== 0 && (Object.keys(C.rotina || {}).length || Object.keys(C.plano || {}).length) && na(min(agora.d, hc))) { const fez = Object.values(C.feitos || {}).some(m => Object.values(m.L || {}).some(x => x.d === agora.d)); if (!fez) poe(`fogo|${agora.d}`, 'O foguinho da casa está quase apagando', 'Uma tarefa rápida já mantém ele aceso', '#lar'); }

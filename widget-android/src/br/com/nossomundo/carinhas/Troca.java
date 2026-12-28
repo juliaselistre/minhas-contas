@@ -11,7 +11,7 @@ import org.json.JSONObject;
 
 /** Caixinha que abre sobre a tela inicial para mudar a minha carinha e dizer o motivo. */
 public class Troca extends Activity {
-    private static final int[] O = {R.id.o0, R.id.o1, R.id.o2, R.id.o3, R.id.o4, R.id.o5, R.id.o6, R.id.o7}, I = {R.id.i0, R.id.i1, R.id.i2, R.id.i3, R.id.i4, R.id.i5, R.id.i6, R.id.i7}, T = {R.id.t0, R.id.t1, R.id.t2, R.id.t3, R.id.t4, R.id.t5, R.id.t6, R.id.t7};
+    private static final int[] O = {R.id.o0, R.id.o1, R.id.o2, R.id.o3, R.id.o4, R.id.o5, R.id.o6, R.id.o7, R.id.o8}, I = {R.id.i0, R.id.i1, R.id.i2, R.id.i3, R.id.i4, R.id.i5, R.id.i6, R.id.i7, R.id.i8}, T = {R.id.t0, R.id.t1, R.id.t2, R.id.t3, R.id.t4, R.id.t5, R.id.t6, R.id.t7, R.id.t8};
     private String humor = "";
 
     @Override protected void onCreate(Bundle b) {

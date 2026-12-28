@@ -51,9 +51,9 @@ create policy mundo_membros_ver on public.mundo_membros for select to authentica
 create policy mundo_membros_eu on public.mundo_membros for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy mundo_dados_ver on public.mundo_dados for select to authenticated using (espaco = (select public.mundo_meu_espaco()));
 -- 'auto' é o que cada uma publica do próprio extrato: só ela mesma altera
-create policy mundo_dados_criar on public.mundo_dados for insert to authenticated with check (espaco = (select public.mundo_meu_espaco()) and (colecao <> 'auto' or id = (select auth.uid())::text));
-create policy mundo_dados_mudar on public.mundo_dados for update to authenticated using (espaco = (select public.mundo_meu_espaco()) and (colecao <> 'auto' or id = (select auth.uid())::text)) with check (espaco = (select public.mundo_meu_espaco()) and (colecao <> 'auto' or id = (select auth.uid())::text));
-create policy mundo_dados_apagar on public.mundo_dados for delete to authenticated using (espaco = (select public.mundo_meu_espaco()) and (colecao <> 'auto' or id = (select auth.uid())::text));
+create policy mundo_dados_criar on public.mundo_dados for insert to authenticated with check (espaco = (select public.mundo_meu_espaco()) and (colecao not in ('auto','humor','saude') or id = (select auth.uid())::text));
+create policy mundo_dados_mudar on public.mundo_dados for update to authenticated using (espaco = (select public.mundo_meu_espaco()) and (colecao not in ('auto','humor','saude') or id = (select auth.uid())::text)) with check (espaco = (select public.mundo_meu_espaco()) and (colecao not in ('auto','humor','saude') or id = (select auth.uid())::text));
+create policy mundo_dados_apagar on public.mundo_dados for delete to authenticated using (espaco = (select public.mundo_meu_espaco()) and (colecao not in ('auto','humor','saude') or id = (select auth.uid())::text));
 
 -- convite de uso único, vale 7 dias; o banco guarda só o resumo do código
 create function public.mundo_convidar() returns text language plpgsql security definer set search_path = '' as $$
@@ -108,3 +108,6 @@ alter table public.financas_dados add constraint financas_dados_colecao_check ch
 -- Histórico e notificações: mundo_recados. O gatilho mundo_registra_humor grava toda troca de carinha (app ou widget);
 -- a função do servidor grava carinhos, tarefas, casa e lembretes. Lembrete (para) só aparece para a destinatária. Cada uma pode apagar o que é seu.
 -- Coleção plano: uma linha por tarefa da casa na semana (id = segunda-feira~código). st: 'ped' espera aceite, 'sim' aceita, 'nao' recusada com mot.
+-- Saúde: ficha e cuidados ficam em financas_dados (só da pessoa). O que ela escolhe mostrar vai para mundo_dados/saude, que só ela escreve e some ao separar.
+-- Coleções aceitas hoje: financas_dados (lotes, imoveis, config, notas, tarefas, ideias, metas, remedios, tomados, agenda, eu, score, gratidao, ficha, cuidados)
+-- e mundo_dados (casa, contas, pagos, auto, tarefas, compras, ideias, humor, rotina, feitos, agenda, plano, saude).
