@@ -8,12 +8,15 @@
   const foto = (id, v) => ({ id, exists: v !== undefined, data: () => copia(v), metadata: meta });
   const avisar = col => ouvintes.forEach(o => { if (lido && (!col || o.col === col)) o.f(); });
   // o que é das duas: uma linha por item, no espaço compartilhado
-  let comum = {}, membros = [], espaco = null, escrita = 0; const deCasa = [];
+  let fotos = {}, fotosEm = {}, comum = {}, membros = [], espaco = null, escrita = 0; const deCasa = [];
   async function carregarNosso() {
-    const v = escrita, [m, d] = await Promise.all([sb.from('mundo_membros').select('user_id,espaco,nome,cor,entrou_em').order('entrou_em'), sb.from('mundo_dados').select('colecao,id,dados').limit(5000)]);
+    const v = escrita, [m, d] = await Promise.all([sb.from('mundo_membros').select('user_id,espaco,nome,cor,entrou_em,foto_em').order('entrou_em'), sb.from('mundo_dados').select('colecao,id,dados').limit(5000)]);
     if (m.error) throw m.error; if (d.error) throw d.error; if (v !== escrita) return; // algo foi salvo no meio: a próxima busca pega tudo
+    // a foto só é buscada quando muda
+    let trocou = false; const quer = m.data.filter(x => x.foto_em && fotosEm[x.user_id] !== x.foto_em); for (const k in fotos) if (!m.data.some(x => x.user_id === k && x.foto_em)) { delete fotos[k]; delete fotosEm[k]; trocou = true; }
+    if (quer.length) { const f = await sb.from('mundo_fotos').select('user_id,foto').in('user_id', quer.map(x => x.user_id)); if (!f.error) f.data.forEach(x => { fotos[x.user_id] = x.foto; fotosEm[x.user_id] = m.data.find(y => y.user_id === x.user_id).foto_em; trocou = true; }); }
     const eu = m.data.find(x => x.user_id === uid), n = {}; d.data.forEach(r => (n[r.colecao] = n[r.colecao] || {})[r.id] = r.dados);
-    const mudou = JSON.stringify([m.data, n]) !== JSON.stringify([membros, comum]); membros = m.data; espaco = eu ? eu.espaco : null; comum = n; if (mudou && lido) deCasa.forEach(f => f());
+    const mudou = trocou || JSON.stringify([m.data, n]) !== JSON.stringify([membros, comum]); membros = m.data; espaco = eu ? eu.espaco : null; comum = n; if (mudou && lido) deCasa.forEach(f => f());
   }
   const ok = r => { if (r.error) throw r.error; return r.data; };
   const fala = async corpo => { const { data } = await sb.auth.getSession(), r = await fetch(CONFIG.url + '/functions/v1/nosso-mundo', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + data.session.access_token }, body: JSON.stringify(corpo) }); if (!r.ok) throw Error('servidor'); return r.json(); };
@@ -21,6 +24,8 @@
     eu: () => uid, membros: () => copia(membros), itens: col => copia(comum[col] || {}), aoMudar(f) { deCasa.push(f); if (lido) f(); },
     async gravar(col, id, v) { escrita++; try { ok(v ? await sb.from('mundo_dados').upsert({ espaco, colecao: col, id, dados: v, atualizado_em: new Date().toISOString() }, { onConflict: 'espaco,colecao,id' }) : await sb.from('mundo_dados').delete().eq('espaco', espaco).eq('colecao', col).eq('id', id)); const c = comum[col] = comum[col] || {}; if (v) c[id] = copia(v); else delete c[id]; } finally { escrita++; } },
     async perfil(nome, cor) { ok(await sb.from('mundo_membros').update({ nome, cor }).eq('user_id', uid)); await carregarNosso(); },
+    foto: u => fotos[u] || '',
+    async mudaFoto(f) { ok(await sb.rpc('mundo_foto', { f })); await carregarNosso(); },
     async convidar() { const c = ok(await sb.rpc('mundo_convidar')); return { codigo: c.slice(0, 5) + '-' + c.slice(5), link: location.origin + location.pathname + '#convite-' + c }; },
     // recados para a outra pessoa: se falhar, nada trava
     mandar(tipo, texto, nota) { if (membros.length > 1) fala({ acao: 'avisar', tipo, texto, nota }).catch(() => {}); },
