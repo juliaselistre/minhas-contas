@@ -111,3 +111,4 @@ alter table public.financas_dados add constraint financas_dados_colecao_check ch
 -- Saúde: ficha e cuidados ficam em financas_dados (só da pessoa). O que ela escolhe mostrar vai para mundo_dados/saude, que só ela escreve e some ao separar.
 -- Coleções aceitas hoje: financas_dados (lotes, imoveis, config, notas, tarefas, ideias, metas, remedios, tomados, agenda, eu, score, gratidao, ficha, cuidados)
 -- e mundo_dados (casa, contas, pagos, auto, tarefas, compras, ideias, humor, rotina, feitos, agenda, plano, saude).
+-- Rotina por cômodo: mundo_dados aceita também comodos (nome, desenho, cor) e produtos (nome, cômodos, se acabou). Cada tarefa da rotina guarda o cômodo em cm.
