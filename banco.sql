@@ -105,3 +105,5 @@ alter table public.financas_dados add constraint financas_dados_colecao_check ch
 -- (mundo_registrar_aparelho, mundo_tirar_aparelho, mundo_vitrine). O pg_cron chama a função a cada minuto.
 -- Fotos de perfil: mundo_fotos (só quem está no mesmo espaço vê; só a própria pessoa troca, pela função mundo_foto) e mundo_membros.foto_em, que avisa quando mudou.
 -- mundo_conectar_widget(): gera o código do aplicativo do widget, até 3 celulares por pessoa (mundo_vitrines.tipo = 'app').
+-- Histórico e notificações: mundo_recados. O gatilho mundo_registra_humor grava toda troca de carinha (app ou widget);
+-- a função do servidor grava carinhos, tarefas, casa e lembretes. Lembrete (para) só aparece para a destinatária. Cada uma pode apagar o que é seu.

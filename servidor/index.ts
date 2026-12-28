@@ -39,6 +39,8 @@ async function avisaOutra(uid: string, b: { tipo: string; texto?: unknown; nota?
   const eu = ok(await sb.from("mundo_membros").select("espaco,nome").eq("user_id", uid).single());
   const { count } = await sb.from("mundo_enviados").select("chave", { count: "exact", head: true }).eq("user_id", uid).like("chave", "msg|%").gte("em", new Date(Date.now() - 36e5).toISOString()); if ((count || 0) >= 40) return { n: 0 };
   const o = ok(await sb.from("mundo_membros").select("user_id").eq("espaco", eu.espaco).neq("user_id", uid).maybeSingle()); if (!o) return { n: 0 };
+  // fica em Notificações mesmo que o aviso no celular esteja desligado; o humor é registrado pelo próprio banco
+  if (["carinho", "tarefa", "feita", "casa"].includes(b.tipo)) { const r = await sb.from("mundo_recados").insert({ espaco: eu.espaco, de: uid, tipo: b.tipo, x: String(b.texto || "").slice(0, 140) || null }); if (r.error) console.error(r.error); }
   const cf = ok(await sb.from("financas_dados").select("dados").eq("dono", o.user_id).eq("colecao", "config").eq("id", "avisos").maybeSingle())?.dados || {}, x = String(b.texto || "").slice(0, 140), N = eu.nome;
   const T: any = { humor: [`${N} está ${x.toLowerCase()}`, String(b.nota || "").slice(0, 140) || "Toque para ver", "#nos", cf.humor], carinho: [`${N} te mandou um carinho`, x || "Só porque sim", "#nos", cf.humor], tarefa: [`${N} te passou uma tarefa`, x, "#tarefas", cf.tarefa], feita: [`${N} fez o que você pediu`, x, "#tarefas", cf.tarefa], casa: [`${N} cuidou da casa`, x, "#lar", cf.feito] };
   const t = T[b.tipo]; if (!t || t[3] === 0) return { n: 0 };
@@ -57,6 +59,7 @@ async function tique() {
     const G = (r: any) => { const o: any = {}; for (const x of ok(r)) (o[x.colecao] = o[x.colecao] || {})[x.id] = x.dados; return o; };
     for (const v of avisos({ id, priv: G(p), com: G(c), membros: mem.filter((x: any) => x.espaco === eu.espaco) }, a)) {
       const r = await sb.from("mundo_enviados").insert({ chave: v.chave, user_id: id }); if (r.error) continue; // já avisado
+      const l = await sb.from("mundo_recados").insert({ espaco: eu.espaco, para: id, tipo: "lembrete", m: String(v.titulo).slice(0, 200), x: String(v.corpo || "").slice(0, 400), u: v.url }); if (l.error) console.error(l.error);
       n += (await manda(id, { ...v, tag: v.chave.split("|").slice(1, 3).join("|") })).n;
     }
   }
