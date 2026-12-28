@@ -25,11 +25,25 @@ async function manda(uid: string, m: { titulo: string; corpo: string; url?: stri
   }));
   return { n, st };
 }
-async function humor(uid: string, m: string) {
+// m: carinha nova (ou nada, para só escrever o motivo); x: motivo. Devolve o que ficou, ou null se nada mudou
+async function humor(uid: string, novo: string | undefined, x: string) {
   const e = ok(await sb.from("mundo_membros").select("espaco").eq("user_id", uid).single()).espaco, a = agora();
-  const v = ok(await sb.from("mundo_dados").select("dados").eq("espaco", e).eq("colecao", "humor").eq("id", uid).maybeSingle())?.dados || {};
+  const v = ok(await sb.from("mundo_dados").select("dados").eq("espaco", e).eq("colecao", "humor").eq("id", uid).maybeSingle())?.dados || {}, m = novo || v.m;
+  if (!m || (m === v.m && (!x || x === v.x))) return null;
   const h = Object.fromEntries(Object.entries({ ...(v.h || {}), [a.d]: m }).sort().slice(-40));
-  ok(await sb.from("mundo_dados").upsert({ espaco: e, colecao: "humor", id: uid, dados: { m, em: new Date().toISOString(), h }, atualizado_em: new Date().toISOString() }));
+  ok(await sb.from("mundo_dados").upsert({ espaco: e, colecao: "humor", id: uid, dados: { m, x, em: new Date().toISOString(), h }, atualizado_em: new Date().toISOString() }));
+  return { m, x };
+}
+// recado para a outra pessoa, se ela não desligou esse tipo de aviso
+async function avisaOutra(uid: string, b: { tipo: string; texto?: unknown; nota?: unknown }) {
+  const eu = ok(await sb.from("mundo_membros").select("espaco,nome").eq("user_id", uid).single());
+  const { count } = await sb.from("mundo_enviados").select("chave", { count: "exact", head: true }).eq("user_id", uid).like("chave", "msg|%").gte("em", new Date(Date.now() - 36e5).toISOString()); if ((count || 0) >= 40) return { n: 0 };
+  const o = ok(await sb.from("mundo_membros").select("user_id").eq("espaco", eu.espaco).neq("user_id", uid).maybeSingle()); if (!o) return { n: 0 };
+  const cf = ok(await sb.from("financas_dados").select("dados").eq("dono", o.user_id).eq("colecao", "config").eq("id", "avisos").maybeSingle())?.dados || {}, x = String(b.texto || "").slice(0, 140), N = eu.nome;
+  const T: any = { humor: [`${N} está ${x.toLowerCase()}`, String(b.nota || "").slice(0, 140) || "Toque para ver", "#nos", cf.humor], carinho: [`${N} te mandou um carinho`, x || "Só porque sim", "#nos", cf.humor], tarefa: [`${N} te passou uma tarefa`, x, "#tarefas", cf.tarefa], feita: [`${N} fez o que você pediu`, x, "#tarefas", cf.tarefa], casa: [`${N} cuidou da casa`, x, "#lar", cf.feito] };
+  const t = T[b.tipo]; if (!t || t[3] === 0) return { n: 0 };
+  await sb.from("mundo_enviados").insert({ chave: `msg|${crypto.randomUUID()}`, user_id: uid });
+  return await manda(o.user_id, { titulo: t[0], corpo: t[1], url: t[2], tag: b.tipo });
 }
 async function tique() {
   const a = agora(), ap = ok(await sb.from("mundo_aparelhos").select("user_id")), us = [...new Set(ap.map((x: any) => x.user_id))] as string[]; let n = 0;
@@ -56,10 +70,10 @@ Deno.serve(async (req: Request) => {
     if (w) {
       if (!/^[0-9a-f]{40}$/.test(w)) return J({ erro: "link" }, 404);
       const id = ok(await sb.rpc("mundo_de_vitrine", { c: w })); if (!id) return J({ erro: "link" }, 404);
-      if (req.method === "POST") { const m = String((await req.json()).m); if (!HUM.includes(m)) return J({ erro: "humor" }, 400); await humor(id, m); }
+      if (req.method === "POST") { const b = await req.json(), x = typeof b.x === "string" ? b.x.replace(/\s+/g, " ").trim().slice(0, 80) : ""; if (b.m === undefined ? !x : !HUM.includes(b.m)) return J({ erro: "humor" }, 400); const n = await humor(id, b.m, x); if (n) { const p = avisaOutra(id, { tipo: "humor", texto: n.m, nota: n.x }).catch((e) => console.error(e)); (globalThis as any).EdgeRuntime?.waitUntil?.(p); } }
       const e = ok(await sb.from("mundo_membros").select("espaco").eq("user_id", id).single()).espaco;
       const [M, H] = [ok(await sb.from("mundo_membros").select("user_id,nome").eq("espaco", e)), ok(await sb.from("mundo_dados").select("id,dados").eq("espaco", e).eq("colecao", "humor"))];
-      const f = (x: any) => { if (!x) return null; const h = H.find((y: any) => y.id === x.user_id)?.dados; return { nome: x.nome, m: h?.m || null, em: h?.em || null }; };
+      const f = (x: any) => { if (!x) return null; const h = H.find((y: any) => y.id === x.user_id)?.dados; return { nome: x.nome, m: h?.m || null, x: h?.x || null, em: h?.em || null }; };
       return J({ eu: f(M.find((x: any) => x.user_id === id)), ela: f(M.find((x: any) => x.user_id !== id)) });
     }
     if (req.method !== "POST") return J({ erro: "metodo" }, 405);
@@ -74,15 +88,7 @@ Deno.serve(async (req: Request) => {
     const eu = ok(await sb.from("mundo_membros").select("espaco,nome").eq("user_id", user.id).maybeSingle()); if (!eu) return J({ erro: "acesso" }, 403);
     if (b.acao === "chave") return J({ chave: (await vapid()).publicKey });
     if (b.acao === "teste") return J(await manda(user.id, { titulo: "Avisos ligados", corpo: "Vou te lembrar por aqui", url: "#hoje" }));
-    if (b.acao === "avisar") {
-      const { count } = await sb.from("mundo_enviados").select("chave", { count: "exact", head: true }).eq("user_id", user.id).like("chave", "msg|%").gte("em", new Date(Date.now() - 36e5).toISOString()); if ((count || 0) >= 40) return J({ n: 0 });
-      const o = ok(await sb.from("mundo_membros").select("user_id").eq("espaco", eu.espaco).neq("user_id", user.id).maybeSingle()); if (!o) return J({ n: 0 });
-      const cf = ok(await sb.from("financas_dados").select("dados").eq("dono", o.user_id).eq("colecao", "config").eq("id", "avisos").maybeSingle())?.dados || {}, x = String(b.texto || "").slice(0, 140), N = eu.nome;
-      const T: any = { humor: [`${N} está ${x.toLowerCase()}`, String(b.nota || "").slice(0, 140) || "Toque para ver", "#nos", cf.humor], carinho: [`${N} te mandou um carinho`, x || "Só porque sim", "#nos", cf.humor], tarefa: [`${N} te passou uma tarefa`, x, "#tarefas", cf.tarefa], feita: [`${N} fez o que você pediu`, x, "#tarefas", cf.tarefa], casa: [`${N} cuidou da casa`, x, "#lar", cf.feito] };
-      const t = T[b.tipo]; if (!t || t[3] === 0) return J({ n: 0 });
-      await sb.from("mundo_enviados").insert({ chave: `msg|${crypto.randomUUID()}`, user_id: user.id });
-      return J(await manda(o.user_id, { titulo: t[0], corpo: t[1], url: t[2], tag: b.tipo }));
-    }
+    if (b.acao === "avisar") return J(await avisaOutra(user.id, b));
     return J({ erro: "acao" }, 400);
   } catch (e) { console.error(e); return J({ erro: "falha" }, 500); }
 });

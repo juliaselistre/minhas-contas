@@ -31,7 +31,17 @@
     mandar(tipo, texto, nota) { if (membros.length > 1) fala({ acao: 'avisar', tipo, texto, nota }).catch(() => {}); },
     avisos: {
       async estado() { if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) return 'sem'; if (Notification.permission === 'denied') return 'bloqueado'; const r = await navigator.serviceWorker.getRegistration(), a = r && await r.pushManager.getSubscription(); return a && Notification.permission === 'granted' ? 'ligado' : 'desligado'; },
-      async ligar() { if (!('PushManager' in window && 'Notification' in window)) throw Error('sem'); if (await Notification.requestPermission() !== 'granted') throw Error('negado'); const { chave } = await fala({ acao: 'chave' }), r = await navigator.serviceWorker.ready, b = atob(chave.replace(/-/g, '+').replace(/_/g, '/')), k = Uint8Array.from(b, c => c.charCodeAt(0)); let a = await r.pushManager.getSubscription(); if (!a) a = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k }); const j = a.toJSON(); ok(await sb.rpc('mundo_registrar_aparelho', { e: j.endpoint, p: j.keys.p256dh, a: j.keys.auth })); },
+      // um pedido por vez: dois ao mesmo tempo geram uma inscrição que não vale
+      ligar() { return this.indo = this.indo || this.inscreve().finally(() => { this.indo = null; }); },
+      // com a permissão dada, confere se este aparelho continua inscrito e refaz a inscrição se ela venceu
+      async garantir() {
+        if (await this.estado() === 'sem' || Notification.permission !== 'granted' || this.desligou()) return false;
+        const r = await navigator.serviceWorker.getRegistration(), a = r && await r.pushManager.getSubscription();
+        if (a && ok(await sb.rpc('mundo_aparelho_vivo', { e: a.endpoint }))) return true;
+        if (a) await a.unsubscribe(); await this.ligar(); return true;
+      },
+      desligou() { try { return !!localStorage.getItem('mundo-sem-avisos'); } catch { return false; } }, marca(x) { try { x ? localStorage.setItem('mundo-sem-avisos', '1') : localStorage.removeItem('mundo-sem-avisos'); } catch {} },
+      async inscreve() { if (!('PushManager' in window && 'Notification' in window)) throw Error('sem'); if (await Notification.requestPermission() !== 'granted') throw Error('negado'); const { chave } = await fala({ acao: 'chave' }), r = await navigator.serviceWorker.ready, b = atob(chave.replace(/-/g, '+').replace(/_/g, '/')), k = Uint8Array.from(b, c => c.charCodeAt(0)); let a = await r.pushManager.getSubscription(); if (!a) a = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k }); const j = a.toJSON(); ok(await sb.rpc('mundo_registrar_aparelho', { e: j.endpoint, p: j.keys.p256dh, a: j.keys.auth })); },
       async desligar() { const r = await navigator.serviceWorker.getRegistration(), a = r && await r.pushManager.getSubscription(); if (a) { ok(await sb.rpc('mundo_tirar_aparelho', { e: a.endpoint })); await a.unsubscribe(); } },
       teste: () => fala({ acao: 'teste' }),
     },

@@ -366,7 +366,11 @@ let wUrl='';const cartaoW=()=>wUrl?`<section class="card"><h2>Widget das carinha
 // ---------- avisos no celular ----------
 let avs={},avEst='';const cfAv=()=>({casa:1,hcasa:'20:00',humor:1,tarefa:1,feito:1,...avs});
 const veAvisos=()=>N().avisos.estado().then(e=>{if(e!==avEst){avEst=e;if(pronto&&!ocupada()&&['hoje','perfil'].includes(view))pinta()}});
-const ligaAv=()=>N().avisos.ligar().then(()=>{avEst='ligado';pinta();N().avisos.teste();avisa('Avisos ligados neste aparelho')},e=>{veAvisos();avisa(e.message==='negado'?'O celular bloqueou os avisos. Libere nas permissões do app.':e.message==='sem'?'Este navegador não recebe avisos. Instale o app pelo Chrome.':'Não consegui ligar os avisos. Tente de novo.')});
+const ligaAv=()=>N().avisos.ligar().then(()=>{N().avisos.marca(0);avEst='ligado';pinta();N().avisos.teste();avisa('Avisos ligados neste aparelho')},e=>{veAvisos();avisa(e.message==='negado'?'O celular bloqueou os avisos. Libere nas permissões do app.':e.message==='sem'?'Este navegador não recebe avisos. Instale o app pelo Chrome.':'Não consegui ligar os avisos. Tente de novo.')});
+// avisos ligados por padrão: refaz sozinho se já há permissão; senão pergunta, porque o celular exige um toque
+const chamaAvisos=async()=>{const A=N().avisos,e=await A.estado();if(e==='sem'||e==='bloqueado'||A.desligou())return;if(Notification.permission==='granted'){await A.garantir();return veAvisos()}
+  let q=0;try{q=+localStorage.getItem('mundo-perguntei')||0}catch{}if(Date.now()-q<6048e5||ocupada())return;try{localStorage.setItem('mundo-perguntei',Date.now())}catch{}
+  dlg.innerHTML=`<div class="chama">${cara('Animada',110)}<h2>Quer saber quando ${esc(outraP())} mudar a carinha?</h2><p class="p mut">O aviso chega neste celular mesmo com o app fechado. Lembretes de remédio, tarefa e agenda também.</p><button class="forte" data-avliga="1">Ligar avisos</button><button class="limpo" data-fechad="1">Agora não</button></div>`;dlg.showModal()};
 const pedeAvisos=()=>{if(avEst==='desligado'&&Notification.permission!=='denied')ligaAv()};
 const avsCard=()=>avEst==='desligado'&&!abS.semAv?`<section class="card convc" style="display:flex;gap:12px;align-items:center">${cara('Animada',64)}<div style="flex:1"><strong>Quer que eu te lembre?</strong><p class="p mut">Remédios, agenda, tarefas e o foguinho.</p><div class="acoes" style="justify-content:flex-start;margin-top:8px"><button class="forte" data-avliga="1">Ligar avisos</button><button class="limpo" data-avnao="1">Agora não</button></div></div></section>`:'';
 const mudaAv=(k,v)=>{const n={...cfAv(),[k]:v};avs=n;pinta();gravar('config/avisos',n).catch(()=>{})};
@@ -398,7 +402,7 @@ function cliqueMundo(D,t){if('feita'in D)feita(D.feita);else if('tarefa'in D)tar
   else if('nid'in D)ideiaForm(D.nid);else if('idt'in D){idT=D.idt;pinta()}else if(D.cok){const c=nosso.compras[D.cok];if(c)guarda('compras',D.cok,{...c,ok:c.ok?'':1},1)}else if(D.cx){const c=nosso.compras[D.cx];if(c)guarda('compras',D.cx,{...c,ok:'',arq:1},1,'Tirado da lista')}else if(D.climpa)compras().filter(c=>c.ok).forEach(({id,...c})=>guarda('compras',id,{...c,ok:'',arq:1},1));else if(D.cde)poeCompra(D.cde);
   else if('mte'in D)metaForm(D.mte);else if(D.mt)location.hash='metas/'+D.mt;else if(D.mtf){const m=meu.metas[D.mtf];guarda('metas',D.mtf,{...m,f:m.f?'':H()},0,m.f?'Meta reaberta':'Meta conquistada!')}
   else if(D.foto)$('#pf-arq').click();else if(D.fotox)N().mudaFoto(null).then(()=>{pinta();avisa('Foto removida')},()=>avisa('Não deu certo. Tente de novo.'));
-  else if(D.avliga)ligaAv();else if(D.avnao){abS.semAv=1;guardaAb();pinta()}else if(D.avteste)N().avisos.teste().then(()=>avisa('Mandei. Deve chegar em segundos.'),()=>avisa('Não consegui mandar o teste.'));else if(D.avdes)N().avisos.desligar().then(()=>{avEst='desligado';pinta()})
+  else if(D.avliga){if(dlg.open)dlg.close();ligaAv()}else if(D.avnao){abS.semAv=1;guardaAb();pinta()}else if(D.avteste)N().avisos.teste().then(()=>avisa('Mandei. Deve chegar em segundos.'),()=>avisa('Não consegui mandar o teste.'));else if(D.avdes)N().avisos.desligar().then(()=>{N().avisos.marca(1);avEst='desligado';pinta()})
   else if(D.cv){t.disabled=true;N().convidar().then(c=>{convite=c;pinta()},()=>{t.disabled=false;avisa('Não consegui criar o convite. Tente de novo.')})}else if(D.cvs)mandaCv();else if(D.sep)separaForm();else return false;return true}
 document.addEventListener('submit',e=>{const id=e.target.id,v=k=>{const i=$('#'+k),x=i.value.trim();i.value='';return x};if(!/^(q[tcpg]|pf)$/.test(id))return;e.preventDefault();
   if(id==='qt'){const t=v('qt-t');if(t)tfA==='eu'?guarda('tarefas',novoId(),{t},0):delega({t})}else if(id==='qc')v('qc-t').split(/[,\n]+/).map(x=>x.trim()).filter(Boolean).forEach(poeCompra);else if(id==='qp'){const t=v('qp-t');if(t)guarda('tarefas',novoId(),{t,p:mtS},0)}
@@ -408,7 +412,7 @@ document.addEventListener('change',e=>{if(e.target.id==='pf-arq'){const f=e.targ
 const FV={},ocupada=()=>planos.length||dlg.open||/^(f-q|r-|c-|pf-)/.test(document.activeElement?.id||'');
 function ligaMundo(){MC.forEach(c=>db.collection(c).onSnapshot(s=>{const n={};s.docs.forEach(x=>n[x.id]=x.data());if(canon(n)===canon(meu[c]))return;meu[c]=n;if(pronto&&!ocupada())pinta()},()=>{}));
   db.doc('config/widget').onSnapshot(s=>{const u=(s.data()||{}).url||'',v=/^https:\/\/claude\.ai\//.test(u)?u:'';if(v!==wUrl){wUrl=v;if(pronto&&!ocupada()&&['nos','perfil'].includes(view))pinta()}},()=>{});
-  db.doc('config/avisos').onSnapshot(s=>{avs=s.data()||{}},()=>{});veAvisos();
+  db.doc('config/avisos').onSnapshot(s=>{avs=s.data()||{}},()=>{});veAvisos();setTimeout(()=>chamaAvisos().catch(()=>{}),1500);
   N().aoMudar(()=>{const n=Object.fromEntries(NC.map(c=>[c,N().itens(c)])),m=N().membros();if(canon([n,m])===canon([nosso,membros])&&!m.some(x=>x.foto_em&&!FV[x.user_id]))return;m.forEach(x=>{if(N().foto(x.user_id))FV[x.user_id]=1});nosso=n;membros=m;if(pronto&&!ocupada())pinta();publicaCasa()})}
 const ligaTx=(id,t,tp)=>mudaImv(id,m=>{const k=chTx(t);(m.links=m.links||{})[k]=tp;if(m.nao)delete m.nao[k]});
 // ---------- cofrinhos ----------
