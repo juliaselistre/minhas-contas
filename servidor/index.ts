@@ -26,13 +26,13 @@ async function manda(uid: string, m: { titulo: string; corpo: string; url?: stri
   return { n, st };
 }
 // m: carinha nova (ou nada, para só escrever o motivo); x: motivo. Devolve o que ficou, ou null se nada mudou
-async function humor(uid: string, novo: string | undefined, x: string) {
+async function humor(uid: string, novo: string | undefined, motivo: string | undefined) {
   const e = ok(await sb.from("mundo_membros").select("espaco").eq("user_id", uid).single()).espaco, a = agora();
-  const v = ok(await sb.from("mundo_dados").select("dados").eq("espaco", e).eq("colecao", "humor").eq("id", uid).maybeSingle())?.dados || {}, m = novo || v.m;
-  if (!m || (m === v.m && (!x || x === v.x))) return null;
+  const v = ok(await sb.from("mundo_dados").select("dados").eq("espaco", e).eq("colecao", "humor").eq("id", uid).maybeSingle())?.dados || {}, m = novo || v.m, x = motivo ?? (m === v.m ? v.x || "" : "");
+  if (!m || (m === v.m && x === (v.x || ""))) return null;
   const h = Object.fromEntries(Object.entries({ ...(v.h || {}), [a.d]: m }).sort().slice(-40));
   ok(await sb.from("mundo_dados").upsert({ espaco: e, colecao: "humor", id: uid, dados: { m, x, em: new Date().toISOString(), h }, atualizado_em: new Date().toISOString() }));
-  return { m, x };
+  return { m, x, avisa: m !== v.m || !!x };
 }
 // recado para a outra pessoa, se ela não desligou esse tipo de aviso
 async function avisaOutra(uid: string, b: { tipo: string; texto?: unknown; nota?: unknown }) {
@@ -70,7 +70,7 @@ Deno.serve(async (req: Request) => {
     if (w) {
       if (!/^[0-9a-f]{40}$/.test(w)) return J({ erro: "link" }, 404);
       const id = ok(await sb.rpc("mundo_de_vitrine", { c: w })); if (!id) return J({ erro: "link" }, 404);
-      if (req.method === "POST") { const b = await req.json(), x = typeof b.x === "string" ? b.x.replace(/\s+/g, " ").trim().slice(0, 80) : ""; if (b.m === undefined ? !x : !HUM.includes(b.m)) return J({ erro: "humor" }, 400); const n = await humor(id, b.m, x); if (n) { const p = avisaOutra(id, { tipo: "humor", texto: n.m, nota: n.x }).catch((e) => console.error(e)); (globalThis as any).EdgeRuntime?.waitUntil?.(p); } }
+      if (req.method === "POST") { const b = await req.json(), x = typeof b.x === "string" ? b.x.replace(/\s+/g, " ").trim().slice(0, 80) : undefined; if (b.m === undefined ? !x : !HUM.includes(b.m)) return J({ erro: "humor" }, 400); const n = await humor(id, b.m, x); if (n?.avisa) { const p = avisaOutra(id, { tipo: "humor", texto: n.m, nota: n.x }).catch((e) => console.error(e)); (globalThis as any).EdgeRuntime?.waitUntil?.(p); } }
       const e = ok(await sb.from("mundo_membros").select("espaco").eq("user_id", id).single()).espaco;
       const [M, H] = [ok(await sb.from("mundo_membros").select("user_id,nome").eq("espaco", e)), ok(await sb.from("mundo_dados").select("id,dados").eq("espaco", e).eq("colecao", "humor"))];
       const f = (x: any) => { if (!x) return null; const h = H.find((y: any) => y.id === x.user_id)?.dados; return { nome: x.nome, m: h?.m || null, x: h?.x || null, em: h?.em || null }; };

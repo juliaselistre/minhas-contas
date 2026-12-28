@@ -24,6 +24,7 @@
     eu: () => uid, membros: () => copia(membros), itens: col => copia(comum[col] || {}), aoMudar(f) { deCasa.push(f); if (lido) f(); },
     async gravar(col, id, v) { escrita++; try { ok(v ? await sb.from('mundo_dados').upsert({ espaco, colecao: col, id, dados: v, atualizado_em: new Date().toISOString() }, { onConflict: 'espaco,colecao,id' }) : await sb.from('mundo_dados').delete().eq('espaco', espaco).eq('colecao', col).eq('id', id)); const c = comum[col] = comum[col] || {}; if (v) c[id] = copia(v); else delete c[id]; } finally { escrita++; } },
     async perfil(nome, cor) { ok(await sb.from('mundo_membros').update({ nome, cor }).eq('user_id', uid)); await carregarNosso(); },
+    async conectaWidget() { return ok(await sb.rpc('mundo_conectar_widget')); },
     foto: u => fotos[u] || '',
     async mudaFoto(f) { ok(await sb.rpc('mundo_foto', { f })); await carregarNosso(); },
     async convidar() { const c = ok(await sb.rpc('mundo_convidar')); return { codigo: c.slice(0, 5) + '-' + c.slice(5), link: location.origin + location.pathname + '#convite-' + c }; },
