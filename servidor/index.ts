@@ -1,0 +1,88 @@
+import webpush from "npm:web-push@3.6.7";
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { avisos } from "./regras.js";
+
+const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+const CO = { "access-control-allow-origin": "https://juliaselistre.github.io", "access-control-allow-headers": "authorization, content-type, apikey, x-client-info", "access-control-allow-methods": "POST, GET, OPTIONS", "cache-control": "no-store" };
+const J = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CO, "content-type": "application/json" } });
+const HUM = ["Feliz", "Animada", "Calma", "Apaixonada", "Cansada", "Ansiosa", "Triste", "Irritada"];
+const ok = (r: any) => { if (r.error) throw r.error; return r.data; };
+const agora = () => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value])); return { d: `${p.year}-${p.month}-${p.day}`, h: `${p.hour}:${p.minute}` }; };
+
+// as chaves de envio nascem aqui e nunca saem do servidor
+let chaves: any;
+async function vapid() {
+  if (chaves) return chaves;
+  let r = ok(await sb.from("mundo_segredos").select("valor").eq("chave", "vapid").maybeSingle());
+  if (!r) { await sb.from("mundo_segredos").insert({ chave: "vapid", valor: JSON.stringify(webpush.generateVAPIDKeys()) }); r = ok(await sb.from("mundo_segredos").select("valor").eq("chave", "vapid").single()); }
+  chaves = JSON.parse(r.valor); webpush.setVapidDetails("https://juliaselistre.github.io/minhas-contas/", chaves.publicKey, chaves.privateKey); return chaves;
+}
+async function manda(uid: string, m: { titulo: string; corpo: string; url?: string; tag?: string }) {
+  await vapid(); const L = ok(await sb.from("mundo_aparelhos").select("endpoint,p256dh,auth").eq("user_id", uid)); let n = 0; const st: number[] = [];
+  await Promise.all(L.map(async (a: any) => {
+    try { const r = await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, JSON.stringify(m), { TTL: 3600, urgency: "high", timeout: 8000 }); n++; st.push(r.statusCode); }
+    catch (e: any) { st.push(e.statusCode || 0); if (e.statusCode === 404 || e.statusCode === 410) await sb.from("mundo_aparelhos").delete().eq("endpoint", a.endpoint); }
+  }));
+  return { n, st };
+}
+async function humor(uid: string, m: string) {
+  const e = ok(await sb.from("mundo_membros").select("espaco").eq("user_id", uid).single()).espaco, a = agora();
+  const v = ok(await sb.from("mundo_dados").select("dados").eq("espaco", e).eq("colecao", "humor").eq("id", uid).maybeSingle())?.dados || {};
+  const h = Object.fromEntries(Object.entries({ ...(v.h || {}), [a.d]: m }).sort().slice(-40));
+  ok(await sb.from("mundo_dados").upsert({ espaco: e, colecao: "humor", id: uid, dados: { m, em: new Date().toISOString(), h }, atualizado_em: new Date().toISOString() }));
+}
+async function tique() {
+  const a = agora(), ap = ok(await sb.from("mundo_aparelhos").select("user_id")), us = [...new Set(ap.map((x: any) => x.user_id))] as string[]; let n = 0;
+  if (!us.length) return 0;
+  const mem = ok(await sb.from("mundo_membros").select("user_id,espaco,entrou_em").order("entrou_em")), mes = a.d.slice(0, 7);
+  for (const id of us) {
+    const eu = mem.find((x: any) => x.user_id === id); if (!eu) continue;
+    const [p, c] = await Promise.all([
+      sb.from("financas_dados").select("colecao,id,dados").eq("dono", id).or(`colecao.in.(remedios,agenda,tarefas),and(colecao.eq.tomados,id.gte.${mes.slice(0, 4)}-01),and(colecao.eq.config,id.eq.avisos)`).limit(1000),
+      sb.from("mundo_dados").select("colecao,id,dados").eq("espaco", eu.espaco).or(`colecao.in.(agenda,tarefas,rotina),and(colecao.eq.feitos,id.like.${mes}*)`).limit(1000)]);
+    const G = (r: any) => { const o: any = {}; for (const x of ok(r)) (o[x.colecao] = o[x.colecao] || {})[x.id] = x.dados; return o; };
+    for (const v of avisos({ id, priv: G(p), com: G(c), membros: mem.filter((x: any) => x.espaco === eu.espaco) }, a)) {
+      const r = await sb.from("mundo_enviados").insert({ chave: v.chave, user_id: id }); if (r.error) continue; // já avisado
+      n += (await manda(id, { ...v, tag: v.chave.split("|").slice(1, 3).join("|") })).n;
+    }
+  }
+  return n;
+}
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CO });
+  try {
+    const u = new URL(req.url), w = u.searchParams.get("w");
+    // widget: link secreto, mostra só nome e carinha e troca só a própria
+    if (w) {
+      if (!/^[0-9a-f]{40}$/.test(w)) return J({ erro: "link" }, 404);
+      const id = ok(await sb.rpc("mundo_de_vitrine", { c: w })); if (!id) return J({ erro: "link" }, 404);
+      if (req.method === "POST") { const m = String((await req.json()).m); if (!HUM.includes(m)) return J({ erro: "humor" }, 400); await humor(id, m); }
+      const e = ok(await sb.from("mundo_membros").select("espaco").eq("user_id", id).single()).espaco;
+      const [M, H] = [ok(await sb.from("mundo_membros").select("user_id,nome").eq("espaco", e)), ok(await sb.from("mundo_dados").select("id,dados").eq("espaco", e).eq("colecao", "humor"))];
+      const f = (x: any) => { if (!x) return null; const h = H.find((y: any) => y.id === x.user_id)?.dados; return { nome: x.nome, m: h?.m || null, em: h?.em || null }; };
+      return J({ eu: f(M.find((x: any) => x.user_id === id)), ela: f(M.find((x: any) => x.user_id !== id)) });
+    }
+    if (req.method !== "POST") return J({ erro: "metodo" }, 405);
+    const b = await req.json();
+    if (b.acao === "tique") {
+      const s = ok(await sb.from("mundo_segredos").select("valor").eq("chave", "cron").single()).valor;
+      if (req.headers.get("x-cron") !== s) return J({ erro: "acesso" }, 401);
+      if (b.testa) { await vapid(); return J({ agora: agora(), chave: chaves.publicKey.length }); }
+      return J({ enviados: await tique() });
+    }
+    const tk = (req.headers.get("authorization") || "").replace(/^Bearer /, ""), { data: { user } } = await sb.auth.getUser(tk); if (!user) return J({ erro: "acesso" }, 401);
+    const eu = ok(await sb.from("mundo_membros").select("espaco,nome").eq("user_id", user.id).maybeSingle()); if (!eu) return J({ erro: "acesso" }, 403);
+    if (b.acao === "chave") return J({ chave: (await vapid()).publicKey });
+    if (b.acao === "teste") return J(await manda(user.id, { titulo: "Avisos ligados", corpo: "Vou te lembrar por aqui", url: "#hoje" }));
+    if (b.acao === "avisar") {
+      const { count } = await sb.from("mundo_enviados").select("chave", { count: "exact", head: true }).eq("user_id", user.id).like("chave", "msg|%").gte("em", new Date(Date.now() - 36e5).toISOString()); if ((count || 0) >= 40) return J({ n: 0 });
+      const o = ok(await sb.from("mundo_membros").select("user_id").eq("espaco", eu.espaco).neq("user_id", user.id).maybeSingle()); if (!o) return J({ n: 0 });
+      const cf = ok(await sb.from("financas_dados").select("dados").eq("dono", o.user_id).eq("colecao", "config").eq("id", "avisos").maybeSingle())?.dados || {}, x = String(b.texto || "").slice(0, 140), N = eu.nome;
+      const T: any = { humor: [`${N} está ${x.toLowerCase()}`, String(b.nota || "").slice(0, 140) || "Toque para ver", "#nos", cf.humor], carinho: [`${N} te mandou um carinho`, x || "Só porque sim", "#nos", cf.humor], tarefa: [`${N} te passou uma tarefa`, x, "#tarefas", cf.tarefa], feita: [`${N} fez o que você pediu`, x, "#tarefas", cf.tarefa], casa: [`${N} cuidou da casa`, x, "#lar", cf.feito] };
+      const t = T[b.tipo]; if (!t || t[3] === 0) return J({ n: 0 });
+      await sb.from("mundo_enviados").insert({ chave: `msg|${crypto.randomUUID()}`, user_id: user.id });
+      return J(await manda(o.user_id, { titulo: t[0], corpo: t[1], url: t[2], tag: b.tipo }));
+    }
+    return J({ erro: "acao" }, 400);
+  } catch (e) { console.error(e); return J({ erro: "falha" }, 500); }
+});

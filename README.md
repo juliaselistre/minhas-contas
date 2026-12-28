@@ -1,12 +1,13 @@
-# Meu mundo
+# Nosso Mundo
 
-Aplicativo pessoal: tarefas, notas, compras, contas da casa, metas e dinheiro. Cada pessoa tem o próprio acesso e duas podem dividir um espaço. Roda no GitHub Pages e guarda os dados no Supabase, atrás de login.
+Aplicativo pessoal para duas pessoas: carinhas de humor, casa com foguinho e ofensiva, tarefas, agenda, remédios, notas, compras, metas e uma área separada de dinheiro. Roda no GitHub Pages e guarda os dados no Supabase, atrás de login.
 
 - `index.html`, `app.css`, `app.js`: telas
 - `logica.js`: leitura de faturas e extratos, categorias, duplicados, parcelas e previsão
-- `nuvem.js`, `config.js`: login e dados
-- `fontes/`: Fredoka, licença OFL
+- `nuvem.js`, `config.js`: login, dados e avisos
+- `servidor/`: função que envia os avisos (Edge Function `nosso-mundo`)
+- `fontes/`: Baloo 2 e Nunito, licença OFL
 - `banco.sql`: tabelas e regras de acesso no Supabase
 
-Nenhum dado financeiro fica neste repositório. A chave em `config.js` é a pública: o acesso aos dados depende do login e das regras (RLS) das tabelas `financas_*` (só da própria pessoa) e `mundo_*` (de quem participa do espaço).
+Nenhum dado pessoal fica neste repositório. A chave em `config.js` é a pública: o acesso depende do login e das regras (RLS) das tabelas `financas_*` (só da própria pessoa) e `mundo_*` (de quem participa do espaço).
 Fotos e PDFs são lidos no próprio aparelho. Ao mudar arquivos, aumente a versão em `sw.js`.

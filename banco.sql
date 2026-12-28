@@ -95,3 +95,10 @@ grant execute on function public.mundo_meu_espaco(), public.mundo_convidar(), pu
 
 alter table public.financas_dados drop constraint financas_dados_colecao_check;
 alter table public.financas_dados add constraint financas_dados_colecao_check check (colecao in ('lotes','imoveis','config','notas','tarefas','ideias','metas'));
+
+-- Avisos no celular, humor, rotina da casa, agenda e remédios.
+-- As coleções aceitas passaram a incluir: em mundo_dados, humor, rotina, feitos e agenda; em financas_dados, remedios, tomados e agenda.
+-- 'auto' e 'humor' só podem ser escritos pela própria pessoa.
+-- mundo_aparelhos (inscrições de aviso), mundo_enviados (para não repetir aviso), mundo_segredos (chaves do servidor) e mundo_vitrines
+-- (link do widget, só o resumo) têm RLS ligada e nenhuma permissão para o app: só o servidor acessa, ou funções próprias
+-- (mundo_registrar_aparelho, mundo_tirar_aparelho, mundo_vitrine). O pg_cron chama a função a cada minuto.

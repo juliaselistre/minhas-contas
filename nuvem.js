@@ -16,11 +16,20 @@
     const mudou = JSON.stringify([m.data, n]) !== JSON.stringify([membros, comum]); membros = m.data; espaco = eu ? eu.espaco : null; comum = n; if (mudou && lido) deCasa.forEach(f => f());
   }
   const ok = r => { if (r.error) throw r.error; return r.data; };
+  const fala = async corpo => { const { data } = await sb.auth.getSession(), r = await fetch(CONFIG.url + '/functions/v1/nosso-mundo', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + data.session.access_token }, body: JSON.stringify(corpo) }); if (!r.ok) throw Error('servidor'); return r.json(); };
   const nosso = {
     eu: () => uid, membros: () => copia(membros), itens: col => copia(comum[col] || {}), aoMudar(f) { deCasa.push(f); if (lido) f(); },
     async gravar(col, id, v) { escrita++; try { ok(v ? await sb.from('mundo_dados').upsert({ espaco, colecao: col, id, dados: v, atualizado_em: new Date().toISOString() }, { onConflict: 'espaco,colecao,id' }) : await sb.from('mundo_dados').delete().eq('espaco', espaco).eq('colecao', col).eq('id', id)); const c = comum[col] = comum[col] || {}; if (v) c[id] = copia(v); else delete c[id]; } finally { escrita++; } },
     async perfil(nome, cor) { ok(await sb.from('mundo_membros').update({ nome, cor }).eq('user_id', uid)); await carregarNosso(); },
     async convidar() { const c = ok(await sb.rpc('mundo_convidar')); return { codigo: c.slice(0, 5) + '-' + c.slice(5), link: location.origin + location.pathname + '#convite-' + c }; },
+    // recados para a outra pessoa: se falhar, nada trava
+    mandar(tipo, texto, nota) { if (membros.length > 1) fala({ acao: 'avisar', tipo, texto, nota }).catch(() => {}); },
+    avisos: {
+      async estado() { if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) return 'sem'; if (Notification.permission === 'denied') return 'bloqueado'; const r = await navigator.serviceWorker.getRegistration(), a = r && await r.pushManager.getSubscription(); return a && Notification.permission === 'granted' ? 'ligado' : 'desligado'; },
+      async ligar() { if (!('PushManager' in window && 'Notification' in window)) throw Error('sem'); if (await Notification.requestPermission() !== 'granted') throw Error('negado'); const { chave } = await fala({ acao: 'chave' }), r = await navigator.serviceWorker.ready, b = atob(chave.replace(/-/g, '+').replace(/_/g, '/')), k = Uint8Array.from(b, c => c.charCodeAt(0)); let a = await r.pushManager.getSubscription(); if (!a) a = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k }); const j = a.toJSON(); ok(await sb.rpc('mundo_registrar_aparelho', { e: j.endpoint, p: j.keys.p256dh, a: j.keys.auth })); },
+      async desligar() { const r = await navigator.serviceWorker.getRegistration(), a = r && await r.pushManager.getSubscription(); if (a) { ok(await sb.rpc('mundo_tirar_aparelho', { e: a.endpoint })); await a.unsubscribe(); } },
+      teste: () => fala({ acao: 'teste' }),
+    },
     async separar() { ok(await sb.rpc('mundo_separar')); await carregarNosso(); }, atualizar: carregarNosso,
   };
   async function carregar() {
@@ -50,7 +59,7 @@
   function entrar() { return new Promise(abre => {
     let modo = doLink ? 'criar' : 'entrar', recuperando = /type=recovery/.test(location.hash + location.search);
     const tela = (msg = '', bom) => {
-      const M = { entrar: ['Meu mundo', 'Entrar', 'current-password'], criar: [lerCv() ? 'Seu convite chegou' : 'Criar meu acesso', 'Criar acesso', 'new-password'], esqueci: ['Esqueci a senha', 'Enviar link', ''], nova: ['Escolha a nova senha', 'Salvar senha', 'new-password'] }[modo];
+      const M = { entrar: ['Nosso Mundo', 'Entrar', 'current-password'], criar: [lerCv() ? 'Seu convite chegou' : 'Criar meu acesso', 'Criar acesso', 'new-password'], esqueci: ['Esqueci a senha', 'Enviar link', ''], nova: ['Escolha a nova senha', 'Salvar senha', 'new-password'] }[modo];
       casca(M[0], `<form id="fl">${modo === 'criar' && lerCv() ? '<p class="mut">Crie seu acesso. O que é seu fica só com você, e vocês dividem apenas as telas da casa.</p>' : ''}${modo !== 'nova' ? campo('l-email', 'E-mail', 'email', 'username', 'inputmode="email"') : ''}${modo !== 'esqueci' ? campo('l-senha', modo === 'entrar' ? 'Senha' : 'Senha, com pelo menos 8 caracteres', 'password', M[2], modo === 'entrar' ? '' : 'minlength="8"') : ''}<p id="l-msg" role="alert" style="color:${bom ? 'var(--verde)' : 'var(--sai)'}"></p><button class="forte">${M[1]}</button></form><div class="acoes" style="margin-top:10px">${modo === 'entrar' ? '<button class="limpo" data-m="criar">Primeiro acesso</button><button class="limpo" data-m="esqueci">Esqueci a senha</button>' : modo === 'nova' ? '' : '<button class="limpo" data-m="entrar">Voltar</button>'}</div>`);
       $('#l-msg').textContent = msg; document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { modo = b.dataset.m; tela(); });
       $('#fl').onsubmit = async e => { e.preventDefault(); const b = $('#fl button'); b.disabled = true; const email = $('#l-email')?.value.trim(), password = $('#l-senha')?.value, volta = location.origin + location.pathname;
@@ -63,15 +72,15 @@
     };
     async function pronto(s) { if (!s) return tela(); uid = s.user.id;
       try { const { data, error } = await sb.from('financas_donos').select('user_id'); if (error) throw error;
-        if (!data.length) { casca('Quase lá', `<form id="fc"><p>Você entrou com <strong id="l-quem"></strong>. Falta só o convite.</p><label>Como quer ser chamada<input id="c-nome" maxlength="40" autocomplete="given-name" required></label><label>Código do convite<input id="c-cod" autocapitalize="characters" autocomplete="off" required placeholder="ABCDE-FGHJK"></label><p id="l-msg" role="alert" style="color:var(--sai)"></p><button class="forte">Entrar no Meu mundo</button></form><div class="acoes" style="margin-top:10px"><button class="limpo" id="l-sair">Usar outro e-mail</button></div>`);
+        if (!data.length) { casca('Quase lá', `<form id="fc"><p>Você entrou com <strong id="l-quem"></strong>. Falta só o convite.</p><label>Como quer ser chamada<input id="c-nome" maxlength="40" autocomplete="given-name" required></label><label>Código do convite<input id="c-cod" autocapitalize="characters" autocomplete="off" required placeholder="ABCDE-FGHJK"></label><p id="l-msg" role="alert" style="color:var(--sai)"></p><button class="forte">Entrar no Nosso Mundo</button></form><div class="acoes" style="margin-top:10px"><button class="limpo" id="l-sair">Usar outro e-mail</button></div>`);
           $('#l-quem').textContent = s.user.email; $('#c-cod').value = lerCv(); $('#l-sair').onclick = sair;
           $('#fc').onsubmit = async e => { e.preventDefault(); const b = $('#fc button'); b.disabled = true; try { ok(await sb.rpc('mundo_aceitar', { codigo_convite: $('#c-cod').value, meu_nome: $('#c-nome').value.trim() })); guardaCv(''); pronto(s); } catch (x) { $('#l-msg').textContent = ERRC[x.message] || txt(x); b.disabled = false; } }; return; }
-        guardaCv(''); await carregarNosso(); await carregar(); ultimo = Date.now(); document.body.classList.remove('fora'); history.replaceState(null, '', location.pathname + (/^#[a-z]+$/.test(location.hash) ? location.hash : '')); $('#app').innerHTML = '<section class="hero"><h1>Meu mundo</h1><p id="espera">Abrindo…</p></section>'; abre(db);
+        guardaCv(''); await carregarNosso(); await carregar(); ultimo = Date.now(); document.body.classList.remove('fora'); history.replaceState(null, '', location.pathname + (/^#[a-z]+$/.test(location.hash) ? location.hash : '')); $('#app').innerHTML = '<section class="hero"><h1>Nosso Mundo</h1><p id="espera">Abrindo…</p></section>'; abre(db);
       } catch (e) { casca('Sem conexão', '<p>Não consegui buscar seus dados. Confira a internet.</p><p style="margin-top:14px"><button class="forte" id="l-de-novo">Tentar de novo</button></p>'); $('#l-de-novo').onclick = () => pronto(s); } }
     sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') { recuperando = true; modo = 'nova'; setTimeout(tela); } else if (ev === 'SIGNED_OUT' && uid) location.reload(); });
     sb.auth.getSession().then(({ data }) => { if (recuperando && data.session) { modo = 'nova'; tela(); } else pronto(data.session); });
   }); }
-  async function sair() { await sb.auth.signOut({ scope: 'local' }); location.reload(); }
+  async function sair() { await nosso.avisos.desligar().catch(() => {}); await sb.auth.signOut({ scope: 'local' }); location.reload(); }
   window.Nuvem = { nosso, entrar, sair, recarregar: carregar, email: async () => (await sb.auth.getSession()).data.session?.user.email || '', async novaSenha(password) { const { error } = await sb.auth.updateUser({ password }); if (error) throw { msg: txt(error) }; } };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
