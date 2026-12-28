@@ -25,3 +25,73 @@ select d.dono, d.dados->>'banco' as banco, case d.dados->>'tipo' when 'cartao' t
 from public.financas_dados d cross join lateral jsonb_each(coalesce(d.dados->'txs','{}'::jsonb)) t where d.colecao = 'lotes';
 revoke all on public.financas_lancamentos from anon, authenticated;
 grant select on public.financas_lancamentos to authenticated;
+
+-- Espaço compartilhado do Meu mundo: cada pessoa participa de um espaço; só quem participa lê e escreve nele.
+create table public.mundo_espacos (id uuid primary key default gen_random_uuid(), dono uuid references auth.users(id) on delete set null, criado_em timestamptz not null default now());
+create table public.mundo_membros (user_id uuid primary key references auth.users(id) on delete cascade, espaco uuid not null references public.mundo_espacos(id) on delete cascade, nome text not null check (length(trim(nome)) between 1 and 40), cor text not null default 'azul' check (cor in ('azul','coral','amarelo','creme')), entrou_em timestamptz not null default now());
+create index mundo_membros_espaco on public.mundo_membros (espaco);
+create table public.mundo_convites (espaco uuid primary key references public.mundo_espacos(id) on delete cascade, codigo bytea not null unique, expira_em timestamptz not null);
+create table public.mundo_dados (
+  espaco uuid not null references public.mundo_espacos(id) on delete cascade,
+  colecao text not null check (colecao in ('casa','contas','pagos','auto','tarefas','compras','ideias')),
+  id text not null check (length(id) between 1 and 200),
+  dados jsonb not null check (jsonb_typeof(dados) = 'object' and pg_column_size(dados) < 300000),
+  atualizado_em timestamptz not null default now(),
+  primary key (espaco, colecao, id));
+alter table public.mundo_espacos enable row level security;
+alter table public.mundo_membros enable row level security;
+alter table public.mundo_convites enable row level security;
+alter table public.mundo_dados enable row level security;
+revoke all on public.mundo_espacos, public.mundo_membros, public.mundo_convites, public.mundo_dados from anon, authenticated;
+grant select, update (nome, cor) on public.mundo_membros to authenticated;
+grant select, insert, update, delete on public.mundo_dados to authenticated;
+
+create function public.mundo_meu_espaco() returns uuid language sql stable security definer set search_path = '' as $$ select espaco from public.mundo_membros where user_id = (select auth.uid()) $$;
+create policy mundo_membros_ver on public.mundo_membros for select to authenticated using (espaco = (select public.mundo_meu_espaco()));
+create policy mundo_membros_eu on public.mundo_membros for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy mundo_dados_ver on public.mundo_dados for select to authenticated using (espaco = (select public.mundo_meu_espaco()));
+-- 'auto' é o que cada uma publica do próprio extrato: só ela mesma altera
+create policy mundo_dados_criar on public.mundo_dados for insert to authenticated with check (espaco = (select public.mundo_meu_espaco()) and (colecao <> 'auto' or id = (select auth.uid())::text));
+create policy mundo_dados_mudar on public.mundo_dados for update to authenticated using (espaco = (select public.mundo_meu_espaco()) and (colecao <> 'auto' or id = (select auth.uid())::text)) with check (espaco = (select public.mundo_meu_espaco()) and (colecao <> 'auto' or id = (select auth.uid())::text));
+create policy mundo_dados_apagar on public.mundo_dados for delete to authenticated using (espaco = (select public.mundo_meu_espaco()) and (colecao <> 'auto' or id = (select auth.uid())::text));
+
+-- convite de uso único, vale 7 dias; o banco guarda só o resumo do código
+create function public.mundo_convidar() returns text language plpgsql security definer set search_path = '' as $$
+declare e uuid := public.mundo_meu_espaco(); c text := ''; b bytea; i int; letras constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+begin
+  if e is null then raise exception 'sem_espaco'; end if;
+  if (select count(*) from public.mundo_membros where espaco = e) >= 2 then raise exception 'espaco_completo'; end if;
+  b := extensions.gen_random_bytes(10);
+  for i in 0..9 loop c := c || substr(letras, 1 + get_byte(b, i) % length(letras), 1); end loop;
+  insert into public.mundo_convites values (e, sha256(convert_to(c, 'UTF8')), now() + interval '7 days')
+    on conflict (espaco) do update set codigo = excluded.codigo, expira_em = excluded.expira_em;
+  return c;
+end $$;
+create function public.mundo_aceitar(codigo_convite text, meu_nome text) returns void language plpgsql security definer set search_path = '' as $$
+declare u uuid := auth.uid(); e uuid;
+begin
+  if u is null then raise exception 'sem_login'; end if;
+  if exists (select 1 from public.mundo_membros where user_id = u) then raise exception 'ja_participa'; end if;
+  delete from public.mundo_convites where codigo = sha256(convert_to(upper(regexp_replace(codigo_convite, '[^A-Za-z0-9]', '', 'g')), 'UTF8')) and expira_em > now() returning espaco into e;
+  if e is null then raise exception 'convite_invalido'; end if;
+  if (select count(*) from public.mundo_membros where espaco = e) >= 2 then raise exception 'espaco_completo'; end if;
+  insert into public.mundo_membros (user_id, espaco, nome, cor) values (u, e, left(trim(meu_nome), 40), 'coral');
+  insert into public.financas_donos (user_id) values (u) on conflict do nothing;
+end $$;
+-- quem criou o espaço fica com ele; a outra pessoa passa a ter um espaço novo e vazio
+create function public.mundo_separar() returns void language plpgsql security definer set search_path = '' as $$
+declare u uuid := auth.uid(); e uuid := public.mundo_meu_espaco(); sai uuid; n uuid;
+begin
+  if e is null then raise exception 'sem_espaco'; end if;
+  if (select dono from public.mundo_espacos where id = e) = u then select user_id into sai from public.mundo_membros where espaco = e and user_id <> u; else sai := u; end if;
+  if sai is null then return; end if;
+  insert into public.mundo_espacos (dono) values (sai) returning id into n;
+  update public.mundo_membros set espaco = n where user_id = sai;
+  delete from public.mundo_dados where espaco = e and colecao = 'auto' and id = sai::text;
+  delete from public.mundo_convites where espaco = e;
+end $$;
+revoke all on function public.mundo_meu_espaco(), public.mundo_convidar(), public.mundo_aceitar(text, text), public.mundo_separar() from public, anon;
+grant execute on function public.mundo_meu_espaco(), public.mundo_convidar(), public.mundo_aceitar(text, text), public.mundo_separar() to authenticated;
+
+alter table public.financas_dados drop constraint financas_dados_colecao_check;
+alter table public.financas_dados add constraint financas_dados_colecao_check check (colecao in ('lotes','imoveis','config','notas','tarefas','ideias','metas'));
