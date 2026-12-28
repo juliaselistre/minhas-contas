@@ -1,6 +1,8 @@
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import ICAL from "npm:ical.js@2.1.0";
 import { avisos } from "./regras.js";
+import { fazIcs, lerIcs, urlBoa } from "./agenda.js";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const CO = { "access-control-allow-origin": "https://juliaselistre.github.io", "access-control-allow-headers": "authorization, content-type, apikey, x-client-info", "access-control-allow-methods": "POST, GET, OPTIONS", "cache-control": "no-store" };
@@ -48,6 +50,30 @@ async function avisaOutra(uid: string, b: { tipo: string; texto?: unknown; nota?
   await sb.from("mundo_enviados").insert({ chave: `msg|${crypto.randomUUID()}`, user_id: uid });
   return await manda(o.user_id, { titulo: t[0], corpo: t[1], url: t[2], tag: b.tipo });
 }
+// Google Agenda: lê o endereço secreto da própria pessoa e guarda só os eventos perto de hoje
+const dias = (d: string, n: number) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+async function leGoogle(url: string) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(12000) }); if (!/(^|\.)(google\.com|googleusercontent\.com)$/.test(new URL(r.url).hostname)) { await r.body?.cancel(); throw new Error("link"); } if (!r.ok) { await r.body?.cancel(); throw new Error(r.status === 404 || r.status === 403 ? "link" : "google"); }
+  const L: Uint8Array[] = []; let n = 0; for await (const p of r.body!) { n += p.length; if (n > 8e6) throw new Error("grande"); L.push(p); }
+  const b = new Uint8Array(n); let k = 0; for (const p of L) { b.set(p, k); k += p.length; } const t = new TextDecoder().decode(b); if (!t.startsWith("BEGIN:VCALENDAR")) throw new Error("link");
+  const h = agora().d; return lerIcs(ICAL, t, dias(h, -31), dias(h, 370));
+}
+async function google(uid: string, b: any) {
+  if (b.tirar) { ok(await sb.from("mundo_agendas").update({ url: null, eventos: null, lido_em: null }).eq("user_id", uid)); return { ligado: false, eventos: [] }; }
+  if (b.url !== undefined) { const url = urlBoa(b.url); if (!url) return { erro: "link" }; let eventos; try { eventos = await leGoogle(url); } catch (e: any) { return { erro: e.message === "link" ? "link" : "google" }; } const lido_em = new Date().toISOString(); ok(await sb.from("mundo_agendas").upsert({ user_id: uid, url, eventos, lido_em })); return { ligado: true, eventos, lido: lido_em }; }
+  const a = ok(await sb.from("mundo_agendas").select("url,eventos,lido_em").eq("user_id", uid).maybeSingle()); if (!a?.url) return { ligado: false, eventos: [] };
+  if (Date.now() - Date.parse(a.lido_em || 0) < (b.agora ? 2e4 : 6e5)) return { ligado: true, eventos: a.eventos || [], lido: a.lido_em };
+  try { const eventos = await leGoogle(a.url), lido_em = new Date().toISOString(); ok(await sb.from("mundo_agendas").update({ eventos, lido_em }).eq("user_id", uid)); return { ligado: true, eventos, lido: lido_em }; }
+  catch (e: any) { return { ligado: true, eventos: a.eventos || [], lido: a.lido_em, erro: e.message === "link" ? "link" : "google" }; }
+}
+// o caminho de volta: a agenda do app para o Google assinar
+async function feed(c: string) {
+  const id = ok(await sb.rpc("mundo_de_feed", { c })); if (!id) return new Response("nada aqui", { status: 404 });
+  const eu = ok(await sb.from("mundo_membros").select("espaco").eq("user_id", id).maybeSingle());
+  const P = ok(await sb.from("financas_dados").select("colecao,id,dados").eq("dono", id).in("colecao", ["agenda", "cuidados"]).limit(2000)), C = eu ? ok(await sb.from("mundo_dados").select("colecao,id,dados").eq("espaco", eu.espaco).eq("colecao", "agenda").limit(2000)) : [];
+  const L = [...P, ...C].filter((x: any) => x.dados.d && !(x.colecao === "cuidados" && x.dados.f)).map((x: any) => ({ ...x.dados, r: x.colecao === "agenda" ? x.dados.r : "", id: `${x.colecao}-${x.id}` }));
+  return new Response(fazIcs(L), { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "no-store" } });
+}
 async function tique() {
   const a = agora(), ap = ok(await sb.from("mundo_aparelhos").select("user_id")), us = [...new Set(ap.map((x: any) => x.user_id))] as string[]; let n = 0;
   if (!us.length) return 0;
@@ -80,11 +106,13 @@ Deno.serve(async (req: Request) => {
       const f = (x: any) => { if (!x) return null; const h = H.find((y: any) => y.id === x.user_id)?.dados; return { nome: x.nome, m: h?.m || null, x: h?.x || null, em: h?.em || null }; };
       return J({ eu: f(M.find((x: any) => x.user_id === id)), ela: f(M.find((x: any) => x.user_id !== id)) });
     }
+    const c = u.searchParams.get("ics"); if (c && (req.method === "GET" || req.method === "HEAD")) return /^[0-9a-f]{40}$/.test(c) ? await feed(c) : new Response("nada aqui", { status: 404 });
     if (req.method !== "POST") return J({ erro: "metodo" }, 405);
     const b = await req.json();
     if (b.acao === "tique") {
       const s = ok(await sb.from("mundo_segredos").select("valor").eq("chave", "cron").single()).valor;
       if (req.headers.get("x-cron") !== s) return J({ erro: "acesso" }, 401);
+      if (b.testa && b.ics) { const L = await leGoogle(urlBoa(b.ics)!); return J({ n: L.length, um: L[0] }); }
       if (b.testa) { await vapid(); return J({ agora: agora(), chave: chaves.publicKey.length }); }
       return J({ enviados: await tique() });
     }
@@ -92,6 +120,7 @@ Deno.serve(async (req: Request) => {
     const eu = ok(await sb.from("mundo_membros").select("espaco,nome").eq("user_id", user.id).maybeSingle()); if (!eu) return J({ erro: "acesso" }, 403);
     if (b.acao === "chave") return J({ chave: (await vapid()).publicKey });
     if (b.acao === "teste") return J(await manda(user.id, { titulo: "Avisos ligados", corpo: "Vou te lembrar por aqui", url: "#hoje" }));
+    if (b.acao === "google") return J(await google(user.id, b));
     if (b.acao === "avisar") return J(await avisaOutra(user.id, b));
     return J({ erro: "acao" }, 400);
   } catch (e) { console.error(e); return J({ erro: "falha" }, 500); }

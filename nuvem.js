@@ -31,6 +31,8 @@
     recados: () => recados, recadosFim: () => recadosFim,
     async maisRecados() { if (!recados.length) return; const L = ok(await sb.from('mundo_recados').select(CR).lt('id', recados[recados.length - 1].id).order('id', { ascending: false }).limit(200)); recadosFim = L.length < 200; const ja = new Set(recados.map(x => x.id)); recados = [...recados, ...L.filter(x => !ja.has(x.id))]; },
     async apagaRecado(id) { ok(await sb.from('mundo_recados').delete().eq('id', id)); recados = recados.filter(x => x.id !== id); },
+    google: c => fala({ acao: 'google', ...c }),
+    async feedAgenda() { return CONFIG.url + '/functions/v1/nosso-mundo?ics=' + ok(await sb.rpc('mundo_feed_agenda')); },
     async conectaWidget() { return ok(await sb.rpc('mundo_conectar_widget')); },
     foto: u => fotos[u] || '',
     async mudaFoto(f) { ok(await sb.rpc('mundo_foto', { f })); await carregarNosso(); },
