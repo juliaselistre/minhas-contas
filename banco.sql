@@ -114,3 +114,7 @@ alter table public.financas_dados add constraint financas_dados_colecao_check ch
 -- Rotina por cômodo: mundo_dados aceita também comodos (nome, desenho, cor) e produtos (nome, cômodos, se acabou). Cada tarefa da rotina guarda o cômodo em cm.
 -- ocorre: registro de tarefas adiadas, não feitas e excluídas (em mundo_dados as da casa e compartilhadas; em financas_dados as particulares).
 -- mundo_agendas: endereço secreto da Google Agenda e código do endereço que o Google assina. Só o servidor lê. mundo_feed_agenda() gera o código.
+
+-- Finanças da casa: contas (fincontas) e o que foi pago em cada mês (finmes, id = mês~conta)
+alter table public.mundo_dados drop constraint mundo_dados_colecao_check;
+alter table public.mundo_dados add constraint mundo_dados_colecao_check check (colecao in ('casa','contas','pagos','auto','tarefas','compras','ideias','humor','rotina','feitos','agenda','plano','saude','comodos','produtos','ocorre','fincontas','finmes'));
