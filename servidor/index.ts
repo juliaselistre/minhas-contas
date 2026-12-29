@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import ICAL from "npm:ical.js@2.1.0";
 import { avisos } from "./regras.js";
 import { fazIcs, lerIcs, urlBoa } from "./agenda.js";
+import { lerPagina, urlNota } from "./nota.js";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const CO = { "access-control-allow-origin": "https://juliaselistre.github.io", "access-control-allow-headers": "authorization, content-type, apikey, x-client-info", "access-control-allow-methods": "POST, GET, OPTIONS", "cache-control": "no-store" };
@@ -74,6 +75,21 @@ async function feed(c: string) {
   const L = [...P, ...C].filter((x: any) => x.dados.d && !(x.colecao === "cuidados" && x.dados.f)).map((x: any) => ({ ...x.dados, r: x.colecao === "agenda" ? x.dados.r : "", id: `${x.colecao}-${x.id}` }));
   return new Response(fazIcs(L), { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "no-store" } });
 }
+// QR Code da nota: só páginas oficiais, conferindo cada desvio do caminho
+async function leNota(u: unknown) {
+  let url = urlNota(u); if (!url) return { erro: "link" }; const ch = (url.match(/\d{44}/) || [""])[0], fim = AbortSignal.timeout(25000);
+  try {
+    for (let k = 0; k < 5; k++) {
+      const r = await fetch(url!, { redirect: "manual", signal: fim, headers: { "accept": "text/html", "accept-language": "pt-BR" } });
+      if (r.status >= 300 && r.status < 400) { await r.body?.cancel(); url = urlNota(new URL(r.headers.get("location") || "", url!).href); if (!url) return { erro: "site" }; continue; }
+      if (!r.ok) { await r.body?.cancel(); return { erro: "site" }; }
+      const L: Uint8Array[] = []; let n = 0; for await (const p of r.body!) { n += p.length; if (n > 3e6) return { erro: "site" }; L.push(p); }
+      const b = new Uint8Array(n); let j = 0; for (const p of L) { b.set(p, j); j += p.length; }
+      const x = lerPagina(new TextDecoder(/8859-1|1252/i.test(r.headers.get("content-type") || "") ? "windows-1252" : "utf-8").decode(b)); return x.itens.length ? { ...x, ch } : { erro: "vazia" };
+    }
+  } catch (e: any) { console.error("nota", e?.name); }
+  return { erro: "site" };
+}
 async function tique() {
   const a = agora(), ap = ok(await sb.from("mundo_aparelhos").select("user_id")), us = [...new Set(ap.map((x: any) => x.user_id))] as string[]; let n = 0;
   if (!us.length) return 0;
@@ -121,6 +137,7 @@ Deno.serve(async (req: Request) => {
     if (b.acao === "chave") return J({ chave: (await vapid()).publicKey });
     if (b.acao === "teste") return J(await manda(user.id, { titulo: "Avisos ligados", corpo: "Vou te lembrar por aqui", url: "#hoje" }));
     if (b.acao === "google") return J(await google(user.id, b));
+    if (b.acao === "nota") return J(await leNota(b.url));
     if (b.acao === "avisar") return J(await avisaOutra(user.id, b));
     return J({ erro: "acao" }, 400);
   } catch (e) { console.error(e); return J({ erro: "falha" }, 500); }

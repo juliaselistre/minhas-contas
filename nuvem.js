@@ -39,6 +39,7 @@
     async mudaFoto(f) { ok(await sb.rpc('mundo_foto', { f })); await carregarNosso(); },
     async convidar() { const c = ok(await sb.rpc('mundo_convidar')); return { codigo: c.slice(0, 5) + '-' + c.slice(5), link: location.origin + location.pathname + '#convite-' + c }; },
     // recados para a outra pessoa: se falhar, nada trava
+    lerQr(url) { return fala({ acao: 'nota', url }); },
     mandar(tipo, texto, nota) { if (membros.length > 1) fala({ acao: 'avisar', tipo, texto, nota }).catch(() => {}); },
     avisos: {
       async estado() { if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) return 'sem'; if (Notification.permission === 'denied') return 'bloqueado'; const r = await navigator.serviceWorker.getRegistration(), a = r && await r.pushManager.getSubscription(); return a && Notification.permission === 'granted' ? 'ligado' : 'desligado'; },

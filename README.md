@@ -5,7 +5,7 @@ Aplicativo pessoal para duas pessoas: carinhas de humor, casa com foguinho e ofe
 - `index.html`, `app.css`, `app.js`: telas
 - `logica.js`: leitura de faturas e extratos, categorias, duplicados, parcelas e previsão
 - `nuvem.js`, `config.js`: login, dados e avisos
-- `servidor/`: função que envia os avisos, atende o widget e lê e escreve agendas no formato iCal (Edge Function `nosso-mundo`)
+- `servidor/`: função que envia os avisos, atende o widget e lê e escreve agendas no formato iCal e busca os itens da nota fiscal pelo QR Code (Edge Function `nosso-mundo`)
 - `widget-android/`: código do aplicativo do widget (montado com `monta.sh`; a chave de assinatura não fica aqui) e `baixar/`, o arquivo pronto
 - `fontes/`: Baloo 2 e Nunito, licença OFL
 - `banco.sql`: tabelas e regras de acesso no Supabase
