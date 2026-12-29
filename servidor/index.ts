@@ -122,6 +122,9 @@ Deno.serve(async (req: Request) => {
       const f = (x: any) => { if (!x) return null; const h = H.find((y: any) => y.id === x.user_id)?.dados; return { nome: x.nome, m: h?.m || null, x: h?.x || null, em: h?.em || null }; };
       return J({ eu: f(M.find((x: any) => x.user_id === id)), ela: f(M.find((x: any) => x.user_id !== id)) });
     }
+    // notificações de banco que o celular da pessoa encaminha: só guarda para o próprio perfil dela
+    const nt = u.searchParams.get("n");
+    if (nt) { if (!/^[0-9a-f]{40}$/.test(nt)) return J({ erro: "link" }, 404); if (req.method !== "POST") return J({ erro: "metodo" }, 405); const r = ok(await sb.rpc("mundo_receber_captura", { c: nt, t: (await req.text()).slice(0, 4000) })); return r === "codigo" ? J({ erro: "link" }, 404) : J({ ok: r }); }
     const c = u.searchParams.get("ics"); if (c && (req.method === "GET" || req.method === "HEAD")) return /^[0-9a-f]{40}$/.test(c) ? await feed(c) : new Response("nada aqui", { status: 404 });
     if (req.method !== "POST") return J({ erro: "metodo" }, 405);
     const b = await req.json();

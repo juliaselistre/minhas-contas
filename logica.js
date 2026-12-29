@@ -276,6 +276,30 @@
     const total = pg ? N(pg[1]) : T.find(x => Math.abs(x - soma) < .02) ?? (T.length ? Math.max(...T) : soma); const dm = t.match(/(\d{2})\/(\d{2})\/(20\d{2})/); const linhas = t.split('\n').map(x => x.trim()).filter(x => (x.match(/[A-Za-zÀ-ÿ]/g) || []).length > 4 && !/C[óo]digo:|Qtde|Vl\.? ?(Unit|Total)/i.test(x) && !itens.some(i => x.includes(i.s))), loja = (linhas.slice(0, 12).find(x => /LTDA|S\.?A\.?$|COMERC|SUPERM|MERCAD|ATACAD|CIA|EIRELI|FARMA/i.test(x)) || (web.length ? '' : linhas[0]) || '').replace(/CNPJ.*/i, '').replace(/^[^\wÀ-ÿ]+|[^\wÀ-ÿ.)]+$/g, '').slice(0, 40).trim();
     return { loja, d: dm && +dm[2] <= 12 ? `${dm[3]}-${dm[2]}-${dm[1]}` : hoje, total, soma, itens };
   }
+  // ---------- notificações de banco: 1ª linha é o app, depois título e texto ----------
+  const BANCOSN = [['Flash', /\bflash\b/i], ['Nubank', /nubank|\bnu\b/i], ['Bradesco', /bradesco/i], ['Santander', /santander/i], ['Mercado Pago', /mercado ?pago/i], ['PicPay', /pic ?pay/i], ['Pefisa', /pefisa|pernambucanas/i], ['Itaú', /ita[uú]/i], ['Inter', /\binter\b/i], ['Caixa', /\bcaixa\b/i], ['C6', /\bc6\b/i], ['99Pay', /99 ?pay/i], ['XP', /\bxp\b/i], ['Banco do Brasil', /banco do brasil|\bbb\b/i]];
+  // devolve o lançamento, {ign: 1} quando não é movimento de dinheiro, ou null quando não deu para entender
+  function lerAviso(bruto) {
+    const L = String(bruto).split('\n').map(x => x.trim()).filter(Boolean), app = L[0] || '', tx = L.slice(1).join('\n') || app, u = tx.replace(/\s+/g, ' ');
+    const vm = [...u.matchAll(/R\$\s*(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)/g)]; if (!vm.length) return { ign: 1 };
+    if (/recusad|negad[ao]|n[aã]o (foi )?(autorizad|aprovad|realizad|conclu)|agendad|cancelad|limite (dispon|liberad|aument|de cr)|empr[eé]stimo|fatura|recebemos (o |seu )?pagamento|vence|cupom|oferta|aproveite|at[eé] R\$|ganhe|simul|cobran[çc]a de|pediu|solicit|saldo (dispon|atual|baixo)/i.test(u) && !/(compra|pix|d[eé]bito)[^.]{0,40}(aprovad|realizad|efetuad|enviad|recebid)/i.test(u)) return { ign: 1 };
+    const est = /estorn|reembols|devolvid/i.test(u), ent = est || /recebeu|recebid[ao]|creditad|dep[oó]sito|caiu na|entrou|foi carregad|recarga (do|de) benef|benef[ií]cio (caiu|dispon)/i.test(u), sai = /compra|pagamento|pagou|gast|d[eé]bito|transfer[eê]ncia (enviad|realizad)|transferiu|enviou|enviad[ao]|saque|\bpix\b|transa[çc][aã]o/i.test(u); if (!ent && !sai) return null;
+    const v = valor(vm[0][1]); if (!v) return { ign: 1 };
+    const b = (BANCOSN.find(x => x[1].test(app)) || BANCOSN.find(x => x[1].test(u)) || [])[0] || (L.length > 1 && app.length <= 24 ? app : 'Outros');
+    const fim = '(?=\\s+(?:para o cart|com (?:o )?(?:seu )?cart|no (?:seu )?cart|cart[aã]o|final|[àa]s \\d|em \\d|no valor|valor|foi |aprovad|no dia|dia \\d|no cr[eé]dito|no d[eé]bito|via |com o? ?final|de R\\$|R\\$|- )|\\s*[.,;!|(]\\s|\\s*[.!;]?$)', nome = '([A-Za-zÀ-ÿ0-9][^\\n]{1,60}?)';
+    const acha = (...rs) => { for (const r of rs) { const q = new RegExp(r + nome + fim, 'gi'), pre = new RegExp(r, 'iy'); let m; while ((m = q.exec(u))) { pre.lastIndex = m.index; pre.exec(u); q.lastIndex = Math.max(pre.lastIndex, m.index + 1); const s = m[1].trim(); if (/[A-Za-zÀ-ÿ]{2}/.test(s) && !/^(sua?|seu|voc[eê]|at[eé]|cart[aã]o|cr[eé]dito|d[eé]bito|conta|\d+ ?x\b|R\$|parcela|valor|benef|dia\b|sua\b)/i.test(s)) return s; } } return ''; };
+    const pix = /\bpix\b|transfer/i.test(u), ben = ent && !est && /benef[ií]cio|recarga|carregad/i.test(u); let s = ben ? 'Benefício ' + b : ent && !est ? acha('\\bde ', '\\bpor ') : pix ? acha('\\bpara ', '\\ba ') : acha('\\bpagamento a ', '\\bpagou (?:a|para) ');
+    if (!s) s = acha('estabelecimento:? ', '\\blocal:? ', '\\bna loja ', '\\bem ', '\\bno\\(a\\) ', '\\bno ', '\\bna '); if (!s) { const m = u.slice(vm[0].index + vm[0][0].length).match(/^[\s,.:|-]*([A-Za-zÀ-ÿ][^.|\n]{2,50})/); if (m && !/^(foi|aprovad|no |na |em |com |para |realizad)/i.test(m[1])) s = m[1].replace(/\s+(em|[àa]s|dia) \d.*$/i, '').trim(); }
+    if (!s) s = pix ? ent ? 'Pix recebido' : 'Pix enviado' : ent ? 'Crédito ' + b : 'Compra ' + b;
+    const pm = u.match(/\bem (\d{1,2}) ?(?:x|vezes|parcelas)\b/i) || u.match(/\b(\d{1,2}) ?x (?:de )?R\$/i), n = pm && +pm[1] > 1 && +pm[1] <= 48 ? +pm[1] : 0, porP = n && /\d ?x (de )?R\$/i.test(u);
+    const cart = b !== 'Flash' && !pix && !/d[eé]bito|saque|boleto/i.test(u) && /compra|cart[aã]o|cr[eé]dito/i.test(u) && (!ent || est), fin = (u.match(/final:? ?\*{0,4}(\d{4})/i) || [])[1] || '';
+    const o = { banco: b, tipo: cart ? 'cartao' : 'conta', s, v: r2((ent ? 1 : -1) * (n && !porP ? v / n : v)) }; if (n && cart) { o.p = 1; o.n = n; } if (fin) o.fin = fin; if (pix) o.t = ent ? 'Pix recebido' : 'Pix enviado'; return o;
+  }
+  // em qual fatura cai uma compra: anda de fechamento em fechamento a partir do último conhecido
+  function faturaDe(d, lotes, conta) {
+    let f = null; Object.values(lotes).forEach(l => { if (contaId(l) !== conta) return; if (l.fecha && (!f || l.mes > f[0])) f = [l.mes, l.fecha]; if (l.prox && (!f || mesAdd(l.mes, 1) > f[0])) f = [mesAdd(l.mes, 1), l.prox]; });
+    if (!f) return mesAdd(d.slice(0, 7), 1); let k = 0; while (d >= mMais(f[1], k) && k < 60) k++; while (k > -60 && d < mMais(f[1], k - 1)) k--; return mesAdd(f[0], k);
+  }
   // Texto solto (foto lida ou PDF de outro banco): uma linha com data, nome e valor vira lançamento.
   function lerLinhas(txt, hoje) {
     const BK = ['Bradesco', 'Nubank', 'Santander', 'Caixa', 'Itaú', 'Inter', 'Banco do Brasil', 'C6', 'PicPay', 'Mercado Pago', 'Pefisa']; const plano = norm(txt); const topo = norm(txt.slice(0, 600));
@@ -388,5 +412,5 @@
       for (const q of ['parc', 'fixo', 'vari', 'plan', 'entra', 'aberta']) o[q] = r2(o[q]); o.sai = r2(o.parc + o.fixo + o.vari + o.plan + o.aberta); saldo = r2(saldo + o.entra - o.sai); o.saldo = saldo; ms.push(o); }
     return { ms, rec, ini, vc, va, hist, pixAv };
   }
-  root.Fin = { assinaturas, parecemAssinatura, renova, dDif, dMais, mMais, nivel, GRUPOS, chItem, grupoItem, nivGrupo, lerNota, SUBS, subAuto, MESES, CATS, NEUTRAS, r2, norm, slug, mesAdd, mesDif, mesNome, valor, hash, chave, nomeCurto, nomeBom, categoria, lerBradesco, lerNubankCartao, lerPefisa, lerNubankConta, lerCSV, lerOFX, lerLinhas, deIA, contaId, loteId, porMes, planejar, aplicar, montar, resumo, parcelas, parcelasNoMes, recorrentes, prever, lista };
+  root.Fin = { assinaturas, parecemAssinatura, renova, dDif, dMais, mMais, nivel, GRUPOS, chItem, grupoItem, nivGrupo, lerNota, lerAviso, faturaDe, SUBS, subAuto, MESES, CATS, NEUTRAS, r2, norm, slug, mesAdd, mesDif, mesNome, valor, hash, chave, nomeCurto, nomeBom, categoria, lerBradesco, lerNubankCartao, lerPefisa, lerNubankConta, lerCSV, lerOFX, lerLinhas, deIA, contaId, loteId, porMes, planejar, aplicar, montar, resumo, parcelas, parcelasNoMes, recorrentes, prever, lista };
 })(typeof window !== 'undefined' ? window : globalThis);
