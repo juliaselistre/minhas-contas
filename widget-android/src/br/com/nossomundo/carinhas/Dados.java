@@ -18,8 +18,6 @@ import org.json.JSONObject;
 final class Dados {
     static final String SITE = "https://juliaselistre.github.io/minhas-contas/";
     private static final String SERVIDOR = "https://bsglhszentqyoalykznc.supabase.co/functions/v1/nosso-mundo?w=";
-    static final String[] HUMORES = {"Feliz", "Animada", "Calma", "Apaixonada", "Cansada", "Ansiosa", "Triste", "Irritada", "Safada", "Arisca"};
-    static final int[] FIGURAS = {R.drawable.h_feliz, R.drawable.h_animada, R.drawable.h_calma, R.drawable.h_apaixonada, R.drawable.h_cansada, R.drawable.h_ansiosa, R.drawable.h_triste, R.drawable.h_irritada, R.drawable.h_safada, R.drawable.h_arisca};
 
     static final class Recusado extends IOException { Recusado() { super("codigo"); } }
 
@@ -37,6 +35,7 @@ final class Dados {
         String k = codigo(c); if (!codigoBom(k)) return;
         try { JSONObject d = fala(k, null); if (k.equals(codigo(c))) caixa(c).edit().putString("dados", d.toString()).putBoolean("recusado", false).commit(); }
         catch (Recusado e) { if (k.equals(codigo(c))) caixa(c).edit().putBoolean("recusado", true).commit(); throw e; }
+        Figuras.atualiza(c);
     }
 
     static void muda(Context c, String humor, String motivo) throws Exception {
@@ -57,7 +56,6 @@ final class Dados {
     }
 
     static String texto(JSONObject p, String k) { return p == null || p.isNull(k) ? "" : p.optString(k, "").trim(); }
-    static int figura(String m) { for (int i = 0; i < HUMORES.length; i++) if (HUMORES[i].equals(m)) return FIGURAS[i]; return R.drawable.h_nada; }
 
     /** "22:10" se foi hoje, "ontem" ou "23/11". */
     static String quando(String em) {

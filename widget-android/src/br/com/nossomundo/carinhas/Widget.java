@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -34,6 +35,8 @@ public class Widget extends AppWidgetProvider {
 
     private static int linhas(float sobra, float letra, int mais) { return Math.max(1, Math.min(mais, (int) (sobra / (15.6f * letra)))); }
 
+    private static void poe(Context c, RemoteViews v, int onde, String m) { Bitmap b = Figuras.baixada(c, m); if (b != null) v.setImageViewBitmap(onde, b); else v.setImageViewResource(onde, Figuras.reserva(m)); }
+
     static void pintaTodos(Context c) { AppWidgetManager m = AppWidgetManager.getInstance(c); for (int id : m.getAppWidgetIds(new ComponentName(c, Widget.class))) pinta(c, m, id); }
 
     private static void pinta(Context c, AppWidgetManager m, int id) {
@@ -49,7 +52,7 @@ public class Widget extends AppWidgetProvider {
         String nome = !pronto ? "Conectar" : ela == null ? "Nós duas" : Dados.texto(ela, "nome");
         String humor = !pronto ? "toque para começar" : ela == null ? "ela ainda não entrou" : m1.isEmpty() ? "ainda não disse" : m1.toLowerCase() + (q.isEmpty() ? "" : ", " + q);
         String meu = m2.isEmpty() ? "como estou?" : m2.toLowerCase();
-        v.setImageViewResource(R.id.ela_img, Dados.figura(m1)); v.setImageViewResource(R.id.meu_img, Dados.figura(m2));
+        poe(c, v, R.id.ela_img, m1); poe(c, v, R.id.meu_img, m2);
         if (tela != R.layout.mini) v.setTextViewText(R.id.ela_nome, nome);
         float letra = Math.max(1f, c.getResources().getConfiguration().fontScale);
         if (tela == R.layout.mini) { /* só as carinhas */ }
