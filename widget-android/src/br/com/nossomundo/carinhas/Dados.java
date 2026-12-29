@@ -18,8 +18,8 @@ import org.json.JSONObject;
 final class Dados {
     static final String SITE = "https://juliaselistre.github.io/minhas-contas/";
     private static final String SERVIDOR = "https://bsglhszentqyoalykznc.supabase.co/functions/v1/nosso-mundo?w=";
-    static final String[] HUMORES = {"Feliz", "Animada", "Calma", "Apaixonada", "Cansada", "Ansiosa", "Triste", "Irritada", "Safada"};
-    static final int[] FIGURAS = {R.drawable.h_feliz, R.drawable.h_animada, R.drawable.h_calma, R.drawable.h_apaixonada, R.drawable.h_cansada, R.drawable.h_ansiosa, R.drawable.h_triste, R.drawable.h_irritada, R.drawable.h_safada};
+    static final String[] HUMORES = {"Feliz", "Animada", "Calma", "Apaixonada", "Cansada", "Ansiosa", "Triste", "Irritada", "Safada", "Arisca"};
+    static final int[] FIGURAS = {R.drawable.h_feliz, R.drawable.h_animada, R.drawable.h_calma, R.drawable.h_apaixonada, R.drawable.h_cansada, R.drawable.h_ansiosa, R.drawable.h_triste, R.drawable.h_irritada, R.drawable.h_safada, R.drawable.h_arisca};
 
     static final class Recusado extends IOException { Recusado() { super("codigo"); } }
 
