@@ -15,10 +15,10 @@ export function cai(ev, d) {
 }
 export const tomaEm = (m, d) => !m.sos && !m.fora && (!m.ini || d >= m.ini) && (!m.fim || d <= m.fim) && (!m.dias || m.dias.includes(sem(d)));
 // dias de estoque que restam, pelo que a pessoa cadastrou
-export function acaba(m) {
+export function acaba(m, pul = () => 0) {
   if (!m.est || !m.comp || m.sos || !(m.hs || []).length || !(m.qtd > 0)) return '';
   let r = m.est, d = m.comp, g = 0;
-  while (g++ < 1500) { if (tomaEm(m, d)) { r -= m.qtd * m.hs.length; if (r < 1e-9) return d; } d = soma(d, 1); }
+  while (g++ < 1500) { if (tomaEm(m, d)) { r -= m.qtd * (m.hs.length - pul(d)); if (r < 1e-9) return d; } d = soma(d, 1); }
   return '';
 }
 const FOLGA = 10; // minutos de tolerância se o servidor atrasar
@@ -34,7 +34,7 @@ export function avisos(u, agora) {
       if (na(b)) poe(`rem|${id}|${d}|${h}`, nome, `${h}${m.mostra && m.dose ? ', ' + m.dose : ''}`, '#remedios');
       if (+m.rep) for (let i = 1; i <= 3; i++) if (na(min(d, h) + i * +m.rep)) poe(`rem|${id}|${d}|${h}|${i}`, nome, `Era às ${h} e ainda não foi marcado`, '#remedios');
     }
-    if (+m.avFim && na(min(agora.d, '09:00'))) { const f = acaba(m), n = f && difD(agora.d, f); if (f && n >= 0 && n <= +m.avFim) poe(`fim|${id}|${m.comp}|${m.est}|${n <= 2 ? n : 'x'}`, m.mostra ? `${m.n} está acabando` : 'Um remédio está acabando', n === 0 ? 'Pode acabar hoje' : `Pode acabar em ${n} ${n === 1 ? 'dia' : 'dias'}`, '#remedios'); }
+    if (+m.avFim && na(min(agora.d, '09:00'))) { const f = acaba(m, d => m.hs.filter(h => String(tomou(id, d, h) || '').startsWith('nao')).length), n = f && difD(agora.d, f); if (f && n >= 0 && n <= +m.avFim) poe(`fim|${id}|${m.comp}|${m.est}|${n <= 2 ? n : 'x'}`, m.mostra ? `${m.n} está acabando` : 'Um remédio está acabando', n === 0 ? 'Pode acabar hoje' : `Pode acabar em ${n} ${n === 1 ? 'dia' : 'dias'}`, '#remedios'); }
   }
   // agenda e tarefas: av em minutos antes; 'vespera' às 20h; 'manha' às 9h do dia
   const compromisso = (k, x, d, titulo, url) => { if (!x.av || x.av === 'nao') return; const b = x.av === 'vespera' ? min(soma(d, -1), '20:00') : x.av === 'manha' || !x.h ? min(d, '09:00') : min(d, x.h) - +x.av; if (na(b)) poe(`${k}|${d}|${x.h || ''}|${x.av}`, titulo, `${d === agora.d ? 'Hoje' : d === soma(agora.d, 1) ? 'Amanhã' : d.slice(8) + '/' + d.slice(5, 7)}${x.h ? ' às ' + x.h : ''}${x.lo ? ', ' + x.lo : ''}`, url); };
