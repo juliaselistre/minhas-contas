@@ -117,7 +117,7 @@ alter table public.financas_dados add constraint financas_dados_colecao_check ch
 
 -- Finanças da casa: contas (fincontas) e o que foi pago em cada mês (finmes, id = mês~conta)
 alter table public.mundo_dados drop constraint mundo_dados_colecao_check;
-alter table public.mundo_dados add constraint mundo_dados_colecao_check check (colecao in ('casa','contas','pagos','auto','tarefas','compras','ideias','humor','rotina','feitos','agenda','plano','saude','comodos','produtos','ocorre','fincontas','finmes'));
+alter table public.mundo_dados add constraint mundo_dados_colecao_check check (colecao in ('casa','contas','pagos','auto','tarefas','compras','ideias','humor','rotina','feitos','agenda','plano','saude','comodos','produtos','ocorre','fincontas','finmes','lacos'));
 
 -- Compras pelas notificações: mundo_captura_chaves guarda só o hash do endereço de cada pessoa; mundo_capturas é a caixa de entrada (só a dona lê e apaga).
 -- O celular manda para a função com ?n=código, que chama mundo_receber_captura: descarta o que não tem R$ e o que parece código ou senha.
