@@ -44,6 +44,8 @@ export function avisos(u, agora) {
   }
   // saúde: o aviso não diz qual é a consulta
   for (const [id, x] of Object.entries(P.cuidados || {})) if (!x.f && x.d) compromisso('cd|' + id, { ...x, lo: '' }, x.d, { consulta: 'Você tem uma consulta', exame: 'Você tem um exame' }[x.tp] || 'Lembrete de cuidado', '#saude');
+  // humor: pergunta de manhã e de tarde, nos horários que a pessoa escolheu
+  if (cf.perg !== 0) for (const [k, h, t] of [['m', cf.hm || '09:00', 'Como você está hoje?'], ['t', cf.ht || '15:00', 'E agora, como você está?']]) if (na(min(agora.d, h))) poe(`humor${k}|${agora.d}`, t, 'Toque para escolher a sua carinha', '#humor');
   // foguinho: só se a casa tem rotina e ninguém registrou nada hoje
   const hc = cf.hcasa || '20:00';
   if (cf.casa !== 0 && (Object.keys(C.rotina || {}).length || Object.keys(C.plano || {}).length) && na(min(agora.d, hc))) { const fez = Object.values(C.feitos || {}).some(m => Object.values(m.L || {}).some(x => x.d === agora.d)); if (!fez) poe(`fogo|${agora.d}`, 'O foguinho da casa está quase apagando', 'Uma tarefa rápida já mantém ele aceso', '#lar'); }
