@@ -8,7 +8,7 @@ import { lerPagina, urlNota } from "./nota.js";
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const CO = { "access-control-allow-origin": "https://juliaselistre.github.io", "access-control-allow-headers": "authorization, content-type, apikey, x-client-info", "access-control-allow-methods": "POST, GET, OPTIONS", "cache-control": "no-store" };
 const J = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CO, "content-type": "application/json" } });
-const HUM = ["Feliz", "Animada", "Calma", "Apaixonada", "Cansada", "Ansiosa", "Triste", "Irritada", "Safada", "Arisca"], HUMD: Record<string, string> = { Arisca: "De boa, mas não mexe comigo" };
+const HUM = ["Feliz", "Animada", "Calma", "Apaixonada", "Cansada", "Ansiosa", "Triste", "Irritada", "Safada", "Arisca", "Borocoxô"], HUMD: Record<string, string> = { "Borocoxô": "Desanimada, meio murcha", Arisca: "De boa, mas não mexe comigo" };
 const ok = (r: any) => { if (r.error) throw r.error; return r.data; };
 const agora = () => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value])); return { d: `${p.year}-${p.month}-${p.day}`, h: `${p.hour}:${p.minute}` }; };
 
@@ -97,8 +97,8 @@ async function tique() {
   for (const id of us) {
     const eu = mem.find((x: any) => x.user_id === id); if (!eu) continue;
     const [p, c] = await Promise.all([
-      sb.from("financas_dados").select("colecao,id,dados").eq("dono", id).or(`colecao.in.(remedios,agenda,tarefas,cuidados),and(colecao.eq.tomados,id.gte.${mes.slice(0, 4)}-01),and(colecao.eq.config,id.eq.avisos)`).limit(1000),
-      sb.from("mundo_dados").select("colecao,id,dados").eq("espaco", eu.espaco).or(`colecao.in.(agenda,tarefas,rotina),and(colecao.eq.plano,id.gte.${new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)}),and(colecao.eq.feitos,id.like.${mes}*)`).limit(1000)]);
+      sb.from("financas_dados").select("colecao,id,dados").eq("dono", id).or(`colecao.in.(remedios,agenda,tarefas,cuidados,ciclo,habitos),and(colecao.eq.habfeitos,id.eq.${mes}),and(colecao.eq.tomados,id.gte.${mes.slice(0, 4)}-01),and(colecao.eq.config,id.eq.avisos)`).limit(1000),
+      sb.from("mundo_dados").select("colecao,id,dados").eq("espaco", eu.espaco).or(`colecao.in.(agenda,tarefas,rotina,habitos),and(colecao.eq.habfeitos,id.eq.${mes}~${id}),and(colecao.eq.plano,id.gte.${new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)}),and(colecao.eq.feitos,id.like.${mes}*)`).limit(1000)]);
     const G = (r: any) => { const o: any = {}; for (const x of ok(r)) (o[x.colecao] = o[x.colecao] || {})[x.id] = x.dados; return o; };
     for (const v of avisos({ id, priv: G(p), com: G(c), membros: mem.filter((x: any) => x.espaco === eu.espaco) }, a)) {
       const r = await sb.from("mundo_enviados").insert({ chave: v.chave, user_id: id }); if (r.error) continue; // já avisado

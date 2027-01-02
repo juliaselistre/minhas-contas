@@ -1,5 +1,5 @@
 // Guarda só os arquivos do app (nunca os dados) para abrir rápido como aplicativo.
-const V = 'minhas-contas-v53', BASE = ['./', 'index.html', 'app.css', 'app.js', 'logica.js', 'nuvem.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest', 'icones/icone-192.png', 'icones/favicon.svg', 'fontes/baloo.woff2', 'fontes/nunito.woff2', 'favicon.ico'];
+const V = 'minhas-contas-v54', BASE = ['./', 'index.html', 'app.css', 'app.js', 'logica.js', 'nuvem.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest', 'icones/icone-192.png', 'icones/favicon.svg', 'fontes/baloo.woff2', 'fontes/nunito.woff2', 'favicon.ico'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(BASE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('minhas-contas-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => { const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.includes('/baixar/')) return;

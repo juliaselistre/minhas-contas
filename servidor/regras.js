@@ -27,15 +27,21 @@ export function avisos(u, agora) {
   const t = min(agora.d, agora.h), o = [], na = m => t >= m && t < m + FOLGA, P = u.priv, C = u.com, cf = (P.config || {}).avisos || {};
   const poe = (k, titulo, corpo, url) => o.push({ chave: `${u.id}|${k}`, titulo, corpo, url });
   const tomou = (id, d, h) => ((P.tomados || {})[d.slice(0, 7)] || { L: {} }).L?.[`${d}|${id}|${h}`];
+  // remédios do mesmo horário saem em um aviso só, e quem não marcou recebe no máximo mais um
+  const G = {}, junto = (k, m, h) => (G[k] = G[k] || []).push({ m, h });
   for (const [id, m] of Object.entries(P.remedios || {})) {
     if (m.fora) continue;
     for (const d of [soma(agora.d, -1), agora.d, soma(agora.d, 1)]) if (m.av !== 'nao' && tomaEm(m, d)) for (const h of m.hs || []) {
-      if (tomou(id, d, h)) continue; const b = min(d, h) - (+m.av || 0), nome = m.mostra ? m.n : 'Hora do seu remédio';
-      if (na(b)) poe(`rem|${id}|${d}|${h}`, nome, `${h}${m.mostra && m.dose ? ', ' + m.dose : ''}`, '#remedios');
-      if (+m.rep) for (let i = 1; i <= 3; i++) if (na(min(d, h) + i * +m.rep)) poe(`rem|${id}|${d}|${h}|${i}`, nome, `Era às ${h} e ainda não foi marcado`, '#remedios');
+      if (tomou(id, d, h)) continue; const b = min(d, h) - (+m.av || 0), r = min(d, h) + (+m.rep || 0);
+      if (na(b)) junto(`rem|${b}`, m, h); else if (+m.rep && na(r)) junto(`rem|${r}|2`, m, h);
     }
     if (+m.avFim && na(min(agora.d, '09:00'))) { const f = acaba(m, d => m.hs.filter(h => String(tomou(id, d, h) || '').startsWith('nao')).length), n = f && difD(agora.d, f); if (f && n >= 0 && n <= +m.avFim) poe(`fim|${id}|${m.comp}|${m.est}|${n <= 2 ? n : 'x'}`, m.mostra ? `${m.n} está acabando` : 'Um remédio está acabando', n === 0 ? 'Pode acabar hoje' : `Pode acabar em ${n} ${n === 1 ? 'dia' : 'dias'}`, '#remedios'); }
   }
+  for (const [k, L] of Object.entries(G)) { const um = L.length === 1, v = k.endsWith('|2'), ms = L.every(x => x.m.mostra), hs = [...new Set(L.map(x => x.h))].sort().join(' e ');
+    poe(k, um ? (L[0].m.mostra ? L[0].m.n : 'Hora do seu remédio') : ms ? L.map(x => x.m.n).join(', ') : 'Hora dos seus remédios', v ? (um ? `Era às ${hs} e ainda não foi marcado` : `${L.length} ainda não foram marcados`) : um ? `${hs}${L[0].m.mostra && L[0].m.dose ? ', ' + L[0].m.dose : ''}` : `${hs}, ${L.length} remédios`, '#remedios'); }
+  // ciclo: só se ela pediu, e sem dizer do que se trata
+  const ci = (P.ciclo || {}).eu || {}; if (ci.av && ci.pv && na(min(soma(ci.pv, -2), '09:00'))) poe(`cic|${ci.pv}`, 'Um lembrete para você', 'Toque para ver o que está chegando', '#ciclo');
+  for (const col of [P, C]) for (const [id, x] of Object.entries(col.habitos || {})) if (x.h && (!x.ds || x.ds.includes(sem(agora.d))) && na(min(agora.d, x.h)) && !(Object.values(col.habfeitos || {}).some(f => ((f.L || {})[`${agora.d}|${id}`] || 0) >= (x.n || 1)))) poe(`hab|${id}|${agora.d}`, x.t, 'Hora do seu hábito', '#habitos');
   // agenda e tarefas: av em minutos antes; 'vespera' às 20h; 'manha' às 9h do dia
   const compromisso = (k, x, d, titulo, url) => { if (!x.av || x.av === 'nao') return; const b = x.av === 'vespera' ? min(soma(d, -1), '20:00') : x.av === 'manha' || !x.h ? min(d, '09:00') : min(d, x.h) - +x.av; if (na(b)) poe(`${k}|${d}|${x.h || ''}|${x.av}`, titulo, `${d === agora.d ? 'Hoje' : d === soma(agora.d, 1) ? 'Amanhã' : d.slice(8) + '/' + d.slice(5, 7)}${x.h ? ' às ' + x.h : ''}${x.lo ? ', ' + x.lo : ''}`, url); };
   for (const col of [P, C]) {
